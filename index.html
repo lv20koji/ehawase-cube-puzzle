@@ -396,6 +396,11 @@
         text-align: left;
       }
       .method-btn small { display: block; font-weight: 500; font-size: 0.76rem; color: var(--ink-soft); }
+      .method-btn .method-count { display: block; font-weight: 800; font-size: 0.84rem; color: var(--green-bright); margin-top: 3px; }
+      .method-btn .method-count.pending { color: var(--ink-soft); font-weight: 500; }
+      .method-btn:disabled { opacity: 0.5; cursor: default; }
+      .target-chip:disabled { opacity: 0.5; cursor: default; }
+      .compare .cap { color: var(--ink-soft); font-size: 0.85rem; margin: 0 0 8px; }
       .method-btn[aria-pressed="true"] { border-color: var(--green-bright); background: #e5efdd; color: var(--green); }
       @media (prefers-color-scheme: dark) { .method-btn[aria-pressed="true"] { background: #31473a; } }
       .method-desc {
@@ -535,7 +540,7 @@
 
       <section class="solver" aria-labelledby="solverTitle">
         <h2 id="solverTitle">自動で解く</h2>
-        <p class="intro">解き方を選んで「自動で解く」を押すと、今の盤面をコンピュータが解きます。「再生」すると、次に動かすタイルが光って、進む方向の矢印が出てから、実際にタイルがスライドします。手順リストの各行には、その手を打ったあとの盤面が小さい図で付き、行を押すとその盤面を盤上に表示できます。</p>
+        <p class="intro">解き方を選んで「自動で解く」を押すと、今の盤面をコンピュータが解きます。「再生」すると、次に動かすタイルが光って、進む方向の矢印が出てから、実際にタイルがスライドします。手順リストの各行には、その手を打ったあとの盤面が小さい図で付き、行を押すとその盤面を盤上に表示できます。なお、各解法の手数はシャッフルした時点で全解法ぶんを先に計算して、各解法のボタンと下の比較表に表示しています（押してから初めて分かる、ということはありません）。</p>
 
         <div class="solver-grid">
         <div class="solver-left">
@@ -567,6 +572,7 @@
 
         <div class="compare">
           <h3>解き方の比べた結果</h3>
+          <p class="cap">シャッフル直後の盤面で、全解法を先行計算した結果です。「自動で解く」を押すと、その解法の行は今の盤面での結果に更新されます。</p>
           <div class="compare-scroll" id="compareBody"><p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p></div>
         </div>
       </section>
@@ -720,18 +726,9 @@ var ANIMALS = [
       function movesWithProgress(start, rawMoves) {
         var s = start.slice(), out = [];
         rawMoves.forEach(function (m) {
-          var b = s.indexOf(BLANK);
-          s = swapped(s, s.indexOf(m.tile));
-          out.push({ tile: m.tile, dir: dirLabel(s.indexOf(m.tile) === -1 ? 0 : 0, 0) , fromIdx: m.fromIdx, blankIdx: b, correct: correctCount(s), manh: manhattan(s) });
-        });
-        /* dir は fromIdx と blankIdx から正しく付け直す */
-        var s2 = start.slice();
-        out.forEach(function (m) {
-          var b = s2.indexOf(BLANK), idx = s2.indexOf(m.tile);
-          m.dir = dirLabel(idx, b);
-          m.fromIdx = idx; m.blankIdx = b;
-          s2 = swapped(s2, idx);
-          m.afterState = s2.slice(); /* この手のあとの盤面（手順リストの小さい図とジャンプ表示に使う） */
+          var b = s.indexOf(BLANK), idx = s.indexOf(m.tile);
+          s = swapped(s, idx);
+          out.push({ tile: m.tile, dir: dirLabel(idx, b), fromIdx: idx, blankIdx: b, correct: correctCount(s), manh: manhattan(s), afterState: s.slice() });
         });
         return out;
       }
@@ -860,11 +857,11 @@ var ANIMALS = [
       }
 
       /* 全詮索（IDA*）：深さの上限を少しずつ上げて、深さ優先で全部たどる */
-      function solveIDAStar(start) {
+      function solveIDAStar(start, capLimit) {
         var t0 = performance.now();
         var info = [];
         var bound = manhattan(start);
-        var nodes = 0, CAP = 2500000, capped = false;
+        var nodes = 0, CAP = capLimit || 2500000, capped = false;
         var foundMoves = null;
         info.push("上限（手数＋見込み）を " + bound + " に置いて、深さ優先で端から端までたどります。見つからなければ上限を少し上げて、最初から全部たどり直します。");
         function search(state, g, boundNow, pathKeys, moves, prevBlankFrom) {
@@ -933,6 +930,7 @@ var ANIMALS = [
       var optimalCache = {};
       var assistToken = 0;
       var pendingInitial = false;
+      var initialState = null; /* シャッフル直後の盤面の控え（採点の基準を決めるのに使う） */
 
       var boardEl = document.getElementById("board");
       var pieceEls = {}; /* piece value -> element */
@@ -1045,10 +1043,18 @@ var ANIMALS = [
           }
           if (!res) return;
           currentOptimal = res.dist;
-          if (pendingInitial) {
-            initialOptimal = res.dist;
-            pendingInitial = false;
-            optimalCache = {}; optimalCache[key] = res; /* 基準が決まったらキャッシュを仕切り直す */
+          if (pendingInitial && initialState) {
+            /* 基準はシャッフル直後の盤面で決める。計算中に先に操作されてもずれないよう、控えた盤面から計算する */
+            var bkey = keyOf(initialState), bres = optimalCache[bkey];
+            if (!bres) {
+              var bsolved = solveAStar(initialState);
+              if (bsolved) bres = { dist: bsolved.rawMoves.length, nextTile: bsolved.rawMoves.length ? bsolved.rawMoves[0].tile : null, plan: bsolved.rawMoves.length };
+            }
+            if (bres) {
+              initialOptimal = bres.dist;
+              pendingInitial = false;
+              optimalCache = {}; optimalCache[bkey] = bres; optimalCache[key] = res; /* 基準が決まったらキャッシュを仕切り直す */
+            }
           }
           applyAssist(res);
         }, 40);
@@ -1115,22 +1121,28 @@ var ANIMALS = [
         renderBoard();
       }
       function playerSlide(piece) {
-        if (playing || solvedFlag) return;
+        if (playing || playTimer || phaseBusy || solvedFlag) return; /* 探索中・再生中・プレビュー表示中は操作を受け付けない */
         var idx = tiles.indexOf(piece), b = tiles.indexOf(BLANK);
         var adj = Math.abs(Math.floor(idx / 3) - Math.floor(b / 3)) + Math.abs((idx % 3) - (b % 3)) === 1;
-        if (!adj) return;
+        if (!adj) {
+          nowMoveEl.textContent = "そのタイルは空きマスのとなりではないので、スライドできません。空きマスの上下左右にあるタイルをタップしてください。";
+          return;
+        }
+        preToken++; /* 先行計算はシャッフル直後の盤面専用。操作が入ったら残りの計算は打ち切る */
         clearSolverView("盤面が変わったので、自動回答の結果は消えました。もう一度「自動で解く」を押してください。", true);
         startTimerIfNeeded();
         slidePiece(piece);
         moveCount++;
         undoStack.push(piece);
+        updateUndoBtn();
         nowMoveEl.textContent = "いまの操作：" + (piece + 1) + "番タイル（" + POS_NAMES[idx] + "）を" + dirLabel(idx, b) + "へ " + (DIR_ARROWS[dirLabel(idx, b)] || "") + " スライド";
         updateStats();
         scheduleAssist();
+        refreshCounts();
         checkWin();
       }
       document.addEventListener("keydown", function (e) {
-        if (playing || solvedFlag) return;
+        if (playing || playTimer || phaseBusy || solvedFlag) return;
         if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.key) < 0) return;
         var b = tiles.indexOf(BLANK), r = Math.floor(b / 3), c = b % 3, idx = -1;
@@ -1207,9 +1219,12 @@ var ANIMALS = [
           initialOptimal = 0;
           pendingInitial = false;
         }
+        initialState = shuffle ? tiles.slice() : null;
         if (nowMoveEl) nowMoveEl.textContent = shuffle ? "シャッフルしました。空きマスのとなりのタイルをタップするとスライドします。" : "完成の絵です。「シャッフル」を押すとゲームが始まります。";
         renderBoard();
+        updateUndoBtn();
         scheduleAssist();
+        startPrecompute(); /* 全解法の手数を先に計算して、ボタンと比較表に出しておく */
       }
 
       /* ---------------- side panel ---------------- */
@@ -1238,15 +1253,109 @@ var ANIMALS = [
       document.getElementById("shuffleBtn").addEventListener("click", function () { if (!playing) newGame(true); });
       document.getElementById("resetBtn").addEventListener("click", function () { if (!playing) newGame(false); });
       document.getElementById("undoBtn").addEventListener("click", function () {
-        if (playing || !undoStack.length) return;
+        if (playing || playTimer || phaseBusy || !undoStack.length) return;
+        preToken++;
         var piece = undoStack.pop();
         solvedFlag = false;
         document.getElementById("cheer").classList.remove("show");
         slidePiece(piece); /* 同じタイルをもう一度滑らせると空きと入れ替わって戻る */
         moveCount++;
+        startTimerIfNeeded(); /* 完成後に戻した場合は、タイマーを再開する */
         updateStats();
+        updateUndoBtn();
         scheduleAssist();
+        refreshCounts();
       });
+
+      /* ---------------- 先行計算（全解法の手数）とボタンの状態管理 ---------------- */
+      var preToken = 0;
+      var precomputeActive = false;
+      var countsToken = 0;
+      var methodCountEls = {};
+      var PRE_IDA_CAP = 1200000; /* 先行計算の IDA* は打ち切りを早めにして、待ち時間を抑える */
+
+      function setMethodCount(id, text, pending) {
+        var el = methodCountEls[id];
+        if (!el) return;
+        el.textContent = text;
+        el.classList.toggle("pending", !!pending);
+      }
+      function updateUndoBtn() {
+        var btn = document.getElementById("undoBtn");
+        if (btn) btn.disabled = !undoStack.length || playing || !!playTimer || phaseBusy;
+      }
+      /* 探索の実行中は、結果と食い違う操作をさせないよう関係するボタンを止める */
+      function setSolving(on) {
+        document.getElementById("solveBtn").disabled = on;
+        document.getElementById("shuffleBtn").disabled = on;
+        document.getElementById("resetBtn").disabled = on;
+        document.getElementById("playBtn").disabled = on;
+        document.getElementById("stepBtn").disabled = on;
+        document.getElementById("rewindBtn").disabled = on;
+        document.getElementById("speedSel").disabled = on;
+        if (on) document.getElementById("undoBtn").disabled = true; else updateUndoBtn();
+        methodsEl.querySelectorAll(".method-btn").forEach(function (b) { b.disabled = on; });
+        targetsEl.querySelectorAll(".target-chip").forEach(function (b) { b.disabled = on; });
+      }
+      /* シャッフル（お題変更・リセット含む）のたびに、全解法の手数を先に計算しておく。
+         軽い解法から順に非同期で回し、終わったものからボタンと比較表に出す */
+      function startPrecompute() {
+        var token = ++preToken;
+        var state = tiles.slice();
+        precomputeActive = true;
+        compareRows = [];
+        METHODS.forEach(function (m) { setMethodCount(m.id, "手数を計算中…", true); });
+        renderCompare();
+        var order = ["astar", "greedy", "bfs", "ida"];
+        var pos = 0;
+        function step() {
+          if (token !== preToken) { precomputeActive = false; return; }
+          if (pos >= order.length) { precomputeActive = false; renderCompare(); return; }
+          var id = order[pos++];
+          var m = null;
+          METHODS.forEach(function (x) { if (x.id === id) m = x; });
+          var res = id === "ida" ? solveIDAStar(state, PRE_IDA_CAP) : m.solve(state);
+          if (token !== preToken) { precomputeActive = false; return; }
+          if (!res || res.failed) {
+            compareRows.push({ id: id, name: m.name, failed: true, explored: res ? res.explored : 0, ms: res ? res.ms : 0 });
+            if (id === "ida") {
+              /* IDA* が打ち切りでも、手数そのものは最短手数（A* と同値）なのでそちらで出す */
+              var a = solveAStar(state);
+              setMethodCount("ida", a ? "手数：" + a.rawMoves.length + "手" : "手数：—", !a);
+            } else {
+              setMethodCount(id, "手数：—", true);
+            }
+          } else {
+            compareRows.push({ id: id, name: m.name, moves: res.rawMoves.length, explored: res.explored, ms: res.ms });
+            setMethodCount(id, "手数：" + res.rawMoves.length + "手", false);
+            if (id === "astar") {
+              /* 採点・ヒントの計算にも流用できるようキャッシュに入れておく */
+              optimalCache[keyOf(state)] = { dist: res.rawMoves.length, nextTile: res.rawMoves.length ? res.rawMoves[0].tile : null, plan: res.rawMoves.length };
+            }
+          }
+          renderCompare();
+          setTimeout(step, 30);
+        }
+        setTimeout(step, 60);
+      }
+      /* 操作で盤面が変わったら、ボタンに出す手数を今の盤面に合わせて裏で更新する。
+         BFS・全詮索の手数はどちらも最短手数なので、A* の結果と同値になる */
+      function refreshCounts() {
+        var token = ++countsToken;
+        var state = tiles.slice();
+        setTimeout(function () {
+          if (token !== countsToken) return;
+          var a = solveAStar(state);
+          if (!a || token !== countsToken) return;
+          var d = a.rawMoves.length;
+          setMethodCount("astar", "手数：" + d + "手", false);
+          setMethodCount("bfs", "手数：" + d + "手", false);
+          setMethodCount("ida", "手数：" + d + "手", false);
+          var g = solveGreedy(state);
+          if (token !== countsToken) return;
+          setMethodCount("greedy", g && !g.failed ? "手数：" + g.rawMoves.length + "手" : "手数：—", !g || !!g.failed);
+        }, 30);
+      }
 
       /* ---------------- solver UI & playback ---------------- */
       var currentResult = null;   /* { method, moves, explored, ms, startState } */
@@ -1260,7 +1369,8 @@ var ANIMALS = [
         b.type = "button";
         b.className = "method-btn";
         b.setAttribute("aria-pressed", m === currentMethod ? "true" : "false");
-        b.innerHTML = m.name + "<small>" + m.sub + "</small>";
+        b.innerHTML = m.name + "<small>" + m.sub + '</small><span class="method-count pending">手数：—</span>';
+        methodCountEls[m.id] = b.querySelector(".method-count");
         b.addEventListener("click", function () {
           currentMethod = m;
           methodsEl.querySelectorAll(".method-btn").forEach(function (x, xi) {
@@ -1279,6 +1389,7 @@ var ANIMALS = [
         document.getElementById("stepBtn").disabled = !has || playIndex >= currentResult.moves.length;
         document.getElementById("rewindBtn").disabled = !has || playIndex === 0;
         document.getElementById("playBtn").textContent = playTimer ? "一時停止" : "再生";
+        updateUndoBtn();
       }
       function stopPlayback() {
         if (playTimer) { clearInterval(playTimer); playTimer = null; }
@@ -1315,13 +1426,16 @@ var ANIMALS = [
         stopPlayback();
         tiles = currentResult.moves[i].afterState.slice();
         playIndex = i + 1;
+        undoStack = []; /* ジャンプで動いた分は「1手もどす」の対象にしない */
         solvedFlag = isSolved(tiles);
+        if (solvedFlag) stopTimer(); /* 最終手へジャンプしたらタイマーも止める */
         document.getElementById("cheer").classList.remove("show");
         renderBoard();
         nowMoveEl.textContent = (i + 1) + "手目のあとの盤面を表示中。続きは「再生」か「1手進める」で再現できます。";
         renderStepList();
         setPlayControls();
         scheduleAssist();
+        refreshCounts();
       }
       function renderStepList() {
         var ol = document.getElementById("stepList");
@@ -1346,15 +1460,22 @@ var ANIMALS = [
       function renderCompare() {
         var body = document.getElementById("compareBody");
         if (!compareRows.length) {
-          body.innerHTML = '<p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p>';
+          body.innerHTML = '<p class="empty-note">' + (precomputeActive
+            ? "シャッフル直後の盤面で、全解法の手数を先行計算しています…"
+            : "まだ記録がありません。シャッフルすると全解法の手数が先に計算されて、ここに並びます。") + "</p>";
           return;
         }
-        var best = Math.min.apply(null, compareRows.map(function (r) { return r.moves; }));
+        var orderIndex = {};
+        METHODS.forEach(function (m, i) { orderIndex[m.id] = i; });
+        var rows = compareRows.slice().sort(function (a, b) { return orderIndex[a.id] - orderIndex[b.id]; });
+        var okRows = rows.filter(function (r) { return !r.failed; });
+        var best = okRows.length ? Math.min.apply(null, okRows.map(function (r) { return r.moves; })) : null;
         var html = '<table><thead><tr><th>解き方</th><th class="num">手数</th><th class="num">調べた盤面</th><th class="num">計算時間</th></tr></thead><tbody>';
-        compareRows.forEach(function (r) {
-          html += '<tr' + (r.moves === best ? ' class="best"' : "") + '>' +
+        rows.forEach(function (r) {
+          var isBest = !r.failed && r.moves === best;
+          html += '<tr' + (isBest ? ' class="best"' : "") + '>' +
             '<td data-label="解き方">' + r.name + "</td>" +
-            '<td class="num" data-label="手数">' + r.moves + " 手" + (r.moves === best ? "（最短）" : "") + "</td>" +
+            '<td class="num" data-label="手数">' + (r.failed ? "解き切れず（打ち切り）" : r.moves + " 手" + (isBest ? "（最短）" : "")) + "</td>" +
             '<td class="num" data-label="調べた盤面">' + fmtNum(r.explored) + " 件</td>" +
             '<td class="num" data-label="計算時間">' + (r.ms < 1000 ? Math.round(r.ms) + " ミリ秒" : (r.ms / 1000).toFixed(1) + " 秒") + "</td></tr>";
         });
@@ -1407,15 +1528,18 @@ var ANIMALS = [
           }
         }, wait);
       }
-      document.getElementById("playBtn").addEventListener("click", function () {
-        if (!currentResult) return;
-        if (playTimer) { stopPlayback(); return; }
-        var speed = parseInt(document.getElementById("speedSel").value, 10);
+      function startPlaybackTimer() {
+        var speed = parseInt(document.getElementById("speedSel").value, 10) || 420;
         playTimer = setInterval(function () {
           if (!currentResult || playIndex >= currentResult.moves.length) { stopPlayback(); return; }
           applyPlaybackMove();
         }, speed);
         setPlayControls();
+      }
+      document.getElementById("playBtn").addEventListener("click", function () {
+        if (!currentResult) return;
+        if (playTimer) { stopPlayback(); return; }
+        startPlaybackTimer();
       });
       document.getElementById("stepBtn").addEventListener("click", function () {
         if (!currentResult || playIndex >= currentResult.moves.length) return;
@@ -1433,25 +1557,30 @@ var ANIMALS = [
         renderStepList();
         setPlayControls();
         scheduleAssist();
+        refreshCounts();
       });
       document.getElementById("speedSel").addEventListener("change", function () {
-        if (playTimer) {
-          document.getElementById("playBtn").click();
-          document.getElementById("playBtn").click();
-        }
+        if (playTimer) { clearInterval(playTimer); playTimer = null; startPlaybackTimer(); }
       });
 
       document.getElementById("solveBtn").addEventListener("click", function () {
         if (playing) return;
         if (isSolved(tiles)) { setSolveStatus("もう完成しています。シャッフルしてから解いてみてください。"); return; }
         stopPlayback();
+        currentResult = null; playIndex = 0; /* 前回の結果の再生ボタンが残ったままにならないよう、先に消す */
+        renderStepList();
+        document.getElementById("solveLog").hidden = true;
+        document.getElementById("solveLog").innerHTML = "";
         playing = true;
+        setSolving(true);
+        setPlayControls();
         setSolveStatus("「" + currentMethod.name + "」で探索中…（考え中）");
         var startState = tiles.slice();
         var method = currentMethod;
         setTimeout(function () {
           var res = method.solve(startState);
           playing = false;
+          setSolving(false);
           if (!res || res.failed) {
             currentResult = null; playIndex = 0;
             document.getElementById("stepList").innerHTML = "";
@@ -1474,6 +1603,7 @@ var ANIMALS = [
             (res.ms < 1000 ? Math.round(res.ms) + " ミリ秒" : (res.ms / 1000).toFixed(1) + " 秒") + "）。「再生」か「1手進める」で、動かすタイルと進む方向が示されてから1手ずつ盤面に再現されます。手順の行を押すと、その手のあとの盤面を表示できます。");
           compareRows = compareRows.filter(function (r) { return r.id !== method.id; });
           compareRows.push({ id: method.id, name: method.name, moves: moves.length, explored: res.explored, ms: res.ms });
+          undoStack = []; /* 自動回答の再生で動く分は「1手もどす」の対象にしない */
           renderCompare();
           renderStepList();
           setPlayControls();
