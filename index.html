@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>絵合わせキューブパズル</title>
+    <title>スライド絵合わせパズル</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -27,6 +27,7 @@
         --tray-hi: #a06a38;
         --tray: #7d4f27;
         --tray-lo: #5d3a1c;
+        --hole: #4a2f16;
         --ok: #4c9a58;
         --danger: #c14b3f;
         --shadow: 0 10px 24px rgba(51, 42, 20, 0.16);
@@ -44,6 +45,7 @@
           --tray-hi: #7c5327;
           --tray: #5f3f1e;
           --tray-lo: #452c13;
+          --hole: #2c1c0b;
           --shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
         }
       }
@@ -62,7 +64,6 @@
       :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
 
       .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 56px; }
-
       header.top { margin: 6px 0 18px; }
       header.top h1 {
         font-size: clamp(1.7rem, 5.5vw, 2.5rem);
@@ -71,7 +72,7 @@
         margin: 0 0 6px;
         color: var(--green);
       }
-      header.top p { margin: 0; max-width: 42em; color: var(--ink-soft); font-size: 0.98rem; }
+      header.top p { margin: 0; max-width: 44em; color: var(--ink-soft); font-size: 0.98rem; }
 
       .game {
         display: grid;
@@ -79,11 +80,9 @@
         gap: 22px;
         align-items: start;
       }
-      @media (max-width: 820px) {
-        .game { grid-template-columns: minmax(0, 1fr); }
-      }
+      @media (max-width: 820px) { .game { grid-template-columns: minmax(0, 1fr); } }
 
-      /* ---------- wooden tray & cubes ---------- */
+      /* ---------- wooden tray & sliding board ---------- */
       .tray {
         position: relative;
         background: linear-gradient(160deg, var(--tray-hi), var(--tray) 55%, var(--tray-lo));
@@ -99,56 +98,122 @@
         pointer-events: none;
       }
       .board {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: clamp(6px, 1.6vw, 10px);
-      }
-      .cell {
         position: relative;
+        width: 100%;
         aspect-ratio: 1 / 1;
-        border: none;
-        border-radius: 12px;
-        padding: 0;
-        background: linear-gradient(155deg, var(--wood-hi), var(--wood-face) 60%, var(--wood-edge));
-        box-shadow: inset 0 2px 0 rgba(255, 252, 240, 0.75), inset 0 -4px 0 rgba(146, 102, 40, 0.35), 0 3px 6px rgba(40, 24, 4, 0.35);
-        perspective: 600px;
-        -webkit-tap-highlight-color: transparent;
-        touch-action: manipulation;
-        min-height: 44px;
-      }
-      .cell-inner {
-        position: absolute; inset: 0;
-        border-radius: 12px;
+        border-radius: 10px;
+        background: var(--hole);
+        box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.55);
         overflow: hidden;
-        transform-style: preserve-3d;
-        will-change: transform;
+        touch-action: manipulation;
       }
-      .cell svg { display: block; width: 100%; height: 100%; }
-      .cell .badge {
+      .blank-space {
+        position: absolute; left: 0; top: 0;
+        width: 33.3333%; height: 33.3333%;
+        display: flex; align-items: center; justify-content: center;
+        color: rgba(255, 240, 210, 0.4);
+        font-size: 0.8rem; font-weight: 700;
+        pointer-events: none;
+      }
+      .piece {
+        position: absolute; left: 0; top: 0;
+        width: 33.3333%; height: 33.3333%;
+        border: none; padding: 0; margin: 0;
+        background: linear-gradient(155deg, var(--wood-hi), var(--wood-face) 60%, var(--wood-edge));
+        box-shadow: inset 0 0 0 1.5px rgba(146, 102, 40, 0.55), inset 0 2px 0 rgba(255, 252, 240, 0.7), inset 0 -3px 0 rgba(146, 102, 40, 0.3);
+        border-radius: 7px;
+        overflow: hidden;
+        transition: transform 0.18s ease;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 0;
+        z-index: 1;
+      }
+      .piece svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+      .piece.movable { cursor: pointer; }
+      .piece.movable:hover { filter: brightness(1.05); }
+      .piece .num {
+        position: absolute; left: 5px; top: 5px;
+        min-width: 20px; height: 20px; padding: 0 4px;
+        border-radius: 999px;
+        background: rgba(51, 40, 20, 0.62); color: #fdf6df;
+        font-size: 0.72rem; font-weight: 800; line-height: 20px; text-align: center;
+        pointer-events: none;
+      }
+      .piece .badge {
         position: absolute; top: 5px; right: 5px;
-        width: 22px; height: 22px;
-        border-radius: 50%;
-        background: var(--ok);
-        color: #fff;
-        font-size: 13px; font-weight: 800;
-        display: none;
-        align-items: center; justify-content: center;
+        width: 21px; height: 21px; border-radius: 50%;
+        background: var(--ok); color: #fff;
+        font-size: 12px; font-weight: 800;
+        display: none; align-items: center; justify-content: center;
         box-shadow: 0 1px 3px rgba(0,0,0,.3);
         pointer-events: none;
-        z-index: 2;
       }
-      .cell.matched .badge { display: flex; }
-      .cell.matched { box-shadow: inset 0 0 0 3px var(--ok), inset 0 2px 0 rgba(255,252,240,.75), 0 3px 6px rgba(40,24,4,.35); }
+      .piece.matched .badge { display: flex; }
+      .piece.matched { box-shadow: inset 0 0 0 3px var(--ok), inset 0 2px 0 rgba(255,252,240,.6); }
       @keyframes hintPulse {
-        0%, 100% { box-shadow: inset 0 0 0 3px var(--amber), 0 3px 6px rgba(40,24,4,.35); }
-        50% { box-shadow: inset 0 0 0 6px var(--amber), 0 3px 10px rgba(40,24,4,.45); }
+        0%, 100% { box-shadow: inset 0 0 0 3px var(--amber), 0 0 0 0 rgba(232,161,58,.0); }
+        50% { box-shadow: inset 0 0 0 6px var(--amber), 0 0 0 5px rgba(232,161,58,.35); }
       }
-      .cell.hinting { animation: hintPulse 0.7s ease-in-out 3; }
+      .piece.hint-next { animation: hintPulse 1.1s ease-in-out infinite; z-index: 2; }
+      .piece .hint-tag {
+        position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+        background: var(--amber); color: #3a2a08;
+        font-size: 0.72rem; font-weight: 800; line-height: 1;
+        padding: 5px 8px; border-radius: 999px;
+        display: none; pointer-events: none;
+        box-shadow: 0 2px 5px rgba(0,0,0,.28); white-space: nowrap;
+      }
+      .piece.hint-next .hint-tag { display: block; }
+      @media (prefers-reduced-motion: reduce) {
+        .piece { transition: none; }
+        .piece.hint-next { animation: none; box-shadow: inset 0 0 0 5px var(--amber); }
+      }
 
-      .board-tools {
-        display: flex; flex-wrap: wrap; gap: 8px;
+      /* ---------- hint & score (assist) ---------- */
+      .assist-box {
         margin-top: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: var(--shadow);
       }
+      .assist-box[hidden] { display: none; }
+      .score-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .score-row .score-label { font-weight: 800; color: var(--green); font-size: 0.92rem; }
+      .score-pct { font-size: 2rem; font-weight: 800; line-height: 1; color: var(--green); font-variant-numeric: tabular-nums; }
+      .score-pct.negative { color: var(--danger); }
+      .score-pct.thinking { font-size: 1.15rem; color: var(--ink-soft); }
+      @keyframes thinkBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+      .score-pct.thinking { animation: thinkBlink 0.9s ease-in-out infinite; }
+      .score-detail { font-size: 0.86rem; color: var(--ink-soft); margin: 4px 0 0; }
+      .score-bar {
+        height: 14px; border-radius: 999px; background: var(--bg-soft);
+        border: 1px solid var(--line); overflow: hidden; margin-top: 8px; position: relative;
+      }
+      .score-bar > div {
+        height: 100%; width: 0%;
+        background: linear-gradient(90deg, var(--green-bright), var(--ok));
+        transition: width 0.25s ease;
+      }
+      .score-bar.thinking > div {
+        width: 38% !important;
+        background: var(--amber);
+        animation: thinkSlide 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes thinkSlide { from { margin-left: 0; } to { margin-left: 62%; } }
+      .next-hint {
+        margin: 10px 0 0; font-weight: 700; font-size: 0.95rem;
+        background: #fdf3d7; color: #4a3805; border-radius: 10px; padding: 8px 10px;
+      }
+      @media (prefers-color-scheme: dark) { .next-hint { background: #4d4020; color: #ffe9a8; } }
+      .next-hint[hidden] { display: none; }
+      @media (prefers-reduced-motion: reduce) {
+        .score-bar > div { transition: none; }
+        .score-pct.thinking, .score-bar.thinking > div { animation: none; }
+      }
+
+      .board-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
       .board-tools .spacer { flex: 1; }
 
       /* ---------- buttons ---------- */
@@ -180,7 +245,6 @@
       }
       .panel h2 { font-size: 1.02rem; font-weight: 800; margin: 0 0 10px; color: var(--green); }
       .panel section + section { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 16px; }
-
       .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
       .target-chip {
         border: 2px solid var(--line);
@@ -194,7 +258,6 @@
       .target-chip svg { width: 44px; height: 44px; border-radius: 7px; display: block; }
       .target-chip[aria-pressed="true"] { border-color: var(--green-bright); background: #e5efdd; color: var(--green); }
       @media (prefers-color-scheme: dark) { .target-chip[aria-pressed="true"] { background: #31473a; color: var(--green); } }
-
       .sample {
         border-radius: 12px; overflow: hidden;
         border: 2px solid var(--wood-edge);
@@ -203,7 +266,6 @@
       }
       .sample svg { width: 100%; height: auto; display: block; }
       .sample-cap { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; line-height: 1.5; }
-
       .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
       .stat { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; }
       .stat b { display: block; font-size: 1.25rem; font-weight: 800; color: var(--green); line-height: 1.25; }
@@ -243,10 +305,7 @@
         from { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
         to { transform: translate(var(--dx), var(--dy)) scale(1.15) rotate(160deg); opacity: 0; }
       }
-      @media (prefers-reduced-motion: reduce) {
-        .star { animation: none; display: none; }
-        .cell.hinting { animation: none; box-shadow: inset 0 0 0 4px var(--amber); }
-      }
+      @media (prefers-reduced-motion: reduce) { .star { animation: none; display: none; } }
 
       /* ---------- solver ---------- */
       .solver {
@@ -292,76 +351,78 @@
       .solve-status { margin-top: 12px; font-weight: 700; min-height: 1.6em; }
       .solve-status .ok { color: var(--ok); }
       .solve-status .fail { color: var(--danger); }
-      .progress {
-        height: 12px; border-radius: 999px; background: var(--bg-soft);
-        border: 1px solid var(--line); overflow: hidden; margin-top: 8px;
+      .solve-log {
+        margin: 10px 0 0; padding: 10px 14px;
+        background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px;
+        font-size: 0.88rem; color: var(--ink-soft);
+        max-height: 150px; overflow: auto;
       }
-      .progress > div { height: 100%; width: 0%; background: var(--green-bright); transition: width 0.15s linear; }
-
-      .solve-body {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 190px;
-        gap: 18px;
-        margin-top: 14px;
-        align-items: start;
-      }
-      @media (max-width: 700px) { .solve-body { grid-template-columns: minmax(0, 1fr); } }
+      .solve-log[hidden] { display: none; }
+      .solve-log div { padding: 1px 0; }
       .step-list {
-        margin: 0; padding: 0 0 0 1.6em;
+        margin: 14px 0 0; padding: 0 0 0 1.6em;
         max-height: 340px; overflow: auto;
         font-size: 0.92rem;
       }
       .step-list li { padding: 4px 8px; border-radius: 8px; margin: 2px 0; }
-      .step-list li.info { list-style: none; margin-left: -1.2em; color: var(--ink-soft); font-size: 0.86rem; }
       .step-list li.done { color: var(--ink-soft); }
       .step-list li.done::marker { color: var(--ok); }
       .step-list li.current { background: #fdf3d7; color: #4a3805; font-weight: 700; }
       @media (prefers-color-scheme: dark) { .step-list li.current { background: #4d4020; color: #ffe9a8; } }
-      .step-list:empty::after { content: "まだ解いていません。「自動で解く」を押すと、手順がここに並びます。"; color: var(--ink-soft); font-size: 0.9rem; }
-
-      .mini-wrap h3 { font-size: 0.9rem; margin: 0 0 8px; color: var(--green); font-weight: 800; }
-      .mini-board {
-        display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-        background: var(--tray); padding: 6px; border-radius: 10px;
-        max-width: 190px;
-      }
-      .mini-board div { border-radius: 4px; overflow: hidden; line-height: 0; }
-      .mini-board svg { width: 100%; height: auto; display: block; }
-      .mini-note { font-size: 0.8rem; color: var(--ink-soft); margin-top: 6px; max-width: 190px; }
-
-      .compare { margin-top: 20px; overflow-x: auto; }
+      .step-list:empty::after { content: "まだ解いていません。「自動で解く」を押すと、1手ごとの手順がここに並びます。"; color: var(--ink-soft); font-size: 0.9rem; }
+      .compare { margin-top: 20px; }
       .compare h3 { font-size: 1rem; font-weight: 800; color: var(--green); margin: 0 0 8px; }
+      .compare-scroll { overflow-x: auto; }
+      @media (max-width: 640px) {
+        .compare-scroll { overflow-x: visible; }
+        .compare table, .compare tbody, .compare tr, .compare td { display: block; width: 100%; }
+        .compare thead { display: none; }
+        .compare tr { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+        .compare td { border-bottom: none; padding: 2px 0; text-align: left !important; }
+        .compare td::before { content: attr(data-label) "："; font-weight: 700; color: var(--ink-soft); font-size: 0.82rem; }
+      }
       table { border-collapse: collapse; width: 100%; font-size: 0.92rem; min-width: 480px; }
+      @media (max-width: 640px) { table { min-width: 0; } }
       th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
       th { color: var(--ink-soft); font-size: 0.82rem; }
       td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
       tr.best td { font-weight: 800; color: var(--green); }
       .compare .empty-note { color: var(--ink-soft); font-size: 0.9rem; }
-
       footer.note { margin-top: 22px; color: var(--ink-soft); font-size: 0.85rem; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <header class="top">
-        <h1>絵合わせキューブパズル</h1>
-        <p>木のトレイに並んだ9個のキューブには、それぞれ6つの面に動物の絵のかけらが描かれています。キューブをタップして回し、お題の動物の絵を完成させてください。</p>
+        <h1>スライド絵合わせパズル</h1>
+        <p>絵を9つに分けたタイルが、1マスだけ空いた盤の上に並んでいます。空きマスのとなりにあるタイルをタップすると、そのタイルが空きマスへスライドします。タイルを動かして、お題の動物の絵を完成させてください。</p>
       </header>
 
       <div class="game">
         <div>
           <div class="tray" id="tray">
-            <div class="board" id="board" role="group" aria-label="キューブの盤面"></div>
+            <div class="board" id="board" role="group" aria-label="スライドパズルの盤面"></div>
             <div class="cheer" id="cheer" aria-live="polite">
               <div class="card"><b>完成！</b><span id="cheerText"></span></div>
             </div>
           </div>
           <div class="board-tools">
-            <button class="btn small" id="dirBtn" aria-pressed="false" title="タップで回る向きを切り替えます">回す向き：右回り</button>
             <button class="btn small" id="undoBtn">1手もどす</button>
-            <button class="btn small" id="hintBtn">ヒント</button>
+            <button class="btn small" id="hintModeBtn" aria-pressed="true" title="シャッフル直後に計算した最適解から、次のおすすめの一手をずっと光らせます">ヒントモード</button>
+            <button class="btn small" id="scoreModeBtn" aria-pressed="true" title="シャッフル直後の最短手数を基準に、完成度をパーセントでずっと表示します">採点モード</button>
             <span class="spacer"></span>
-            <span id="hintText" role="status" style="align-self:center;font-weight:700;font-size:.9rem;"></span>
+            <span id="assistStatus" role="status" style="align-self:center;font-weight:700;font-size:.9rem;"></span>
+          </div>
+          <div class="assist-box" id="assistBox">
+            <div id="scoreBox">
+              <div class="score-row">
+                <span class="score-label">完成度（採点モード）</span>
+                <span class="score-pct thinking" id="scorePct">考え中…</span>
+              </div>
+              <div class="score-bar thinking" id="scoreBarWrap" role="progressbar" aria-label="完成度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="scoreBar"></div></div>
+              <p class="score-detail" id="scoreDetail">シャッフル直後の最短手数を計算しています…</p>
+            </div>
+            <p class="next-hint" id="nextHintText" hidden></p>
           </div>
         </div>
 
@@ -378,22 +439,24 @@
           <section>
             <h2>進み具合</h2>
             <div class="stats">
-              <div class="stat"><b id="statMatch">0/9</b><span>そろったマス</span></div>
+              <div class="stat"><b id="statMatch">0/8</b><span>正しい位置のタイル</span></div>
               <div class="stat"><b id="statMoves">0</b><span>手数</span></div>
               <div class="stat"><b id="statTime">0:00</b><span>時間</span></div>
             </div>
             <div class="actions">
               <button class="btn primary" id="shuffleBtn">シャッフル</button>
-              <button class="btn" id="resetBtn">お題の絵にもどす</button>
+              <button class="btn" id="resetBtn">完成の絵にもどす</button>
             </div>
           </section>
           <section>
             <h2>あそび方</h2>
             <ul class="howto">
-              <li>キューブをタップすると、面が1つ回ります。</li>
-              <li>長押し（右クリック）すると、反対向きに回ります。</li>
-              <li>チェックが付いたマスは、その動物の絵がそろっています。</li>
-              <li>9マス全部にチェックが付けば完成です。</li>
+              <li>空きマスの上下左右にあるタイルをタップすると、タイルが空きマスへスライドします。</li>
+              <li>キーボードの矢印キーでも、空きマスの方向へタイルを動かせます。</li>
+              <li>タイルの左上の数字は、そのタイルが本来あるべき場所の番号です。チェックは正しい位置にある印です。</li>
+              <li>8枚すべてのタイルが正しい位置にそろえば完成です。</li>
+              <li>ヒントモード：シャッフル直後に最適解を計算しておき、次のおすすめの一手のタイルをずっと光らせます。おすすめから外れた動きをしたら、その場で最適な次手を出し直します。</li>
+              <li>採点モード：完成度％ ＝（1 − 現在の残り最短手数 ÷ シャッフル直後の最短手数）× 100。開始時は0%、完成で100%、最初より遠ざかるとマイナスになります。再計算は操作のたびに裏側で行い、計算中は「考え中…」と表示されます。</li>
             </ul>
           </section>
         </aside>
@@ -401,7 +464,7 @@
 
       <section class="solver" aria-labelledby="solverTitle">
         <h2 id="solverTitle">自動で解く</h2>
-        <p class="intro">解き方を選んで「自動で解く」を押すと、今の盤面をコンピュータが解きます。解く過程は下の手順リストに出るので、再生ボタンで1手ずつ盤面に再現できます。方法ごとに、手数も探した量も大きく変わります。</p>
+        <p class="intro">解き方を選んで「自動で解く」を押すと、今の盤面をコンピュータが解きます。探し方の過程は「探索の記録」に、手順は1手ずつのリストに出ます。再生ボタンで手順を盤面に再現できるので、方法ごとの進み方の違いを比べられます。</p>
 
         <div class="methods" id="methods" role="group" aria-label="解き方の選択"></div>
         <p class="method-desc" id="methodDesc"></p>
@@ -422,24 +485,16 @@
         </div>
 
         <p class="solve-status" id="solveStatus" role="status"></p>
-        <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
-
-        <div class="solve-body">
-          <ol class="step-list" id="stepList"></ol>
-          <div class="mini-wrap" id="miniWrap" hidden>
-            <h3>探索中の盤面</h3>
-            <div class="mini-board" id="miniBoard"></div>
-            <p class="mini-note">全探索が今チェックしている面の組み合わせです。候補を1件ずつ確かめながら、そろった組み合わせを探しています。</p>
-          </div>
-        </div>
+        <div class="solve-log" id="solveLog" hidden aria-label="探索の記録"></div>
+        <ol class="step-list" id="stepList"></ol>
 
         <div class="compare">
           <h3>解き方の比べた結果</h3>
-          <div id="compareBody"><p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p></div>
+          <div class="compare-scroll" id="compareBody"><p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p></div>
         </div>
       </section>
 
-      <footer class="note">自動回答の計算はすべてこのページの中で行われます。全探索は最大で 6 の9乗 = 10,077,696 件の組み合わせを確かめるため、少し時間がかかります。</footer>
+      <footer class="note">自動回答と採点の計算はすべてこのページの中で行われます。3×3のスライドパズルには最大で 9! ÷ 2 = 181,440 通りの並びがあり、全探索はその範囲をしらみつぶしに確かめます。</footer>
     </div>
 
     <script>
@@ -451,7 +506,7 @@
       }
       function eye(cx, cy) { return '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="' + INK + '"/><circle cx="' + (cx + 3) + '" cy="' + (cy - 3) + '" r="2.6" fill="#fff"/>'; }
 
-      var ANIMALS = [
+var ANIMALS = [
         { name: "いぬ", art: S(
           '<circle cx="252" cy="46" r="17" fill="#f6c453" stroke="' + INK + '" stroke-width="5"/>' +
           '<path d="M252 16v-8M252 76v8M222 46h-8M282 46h8M231 25l-6-6M273 25l6-6M231 67l-6 6M273 67l6 6" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
@@ -541,96 +596,313 @@
       ];
 
       var POS_NAMES = ["左上", "上", "右上", "左", "まんなか", "右", "左下", "下", "右下"];
+      var BLANK = 8;
       var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      function tileSVG(animalIdx, row, col) {
+      function tileSVG(animalIdx, piece) {
+        var row = Math.floor(piece / 3), col = piece % 3;
         return '<svg viewBox="' + (col * 100) + " " + (row * 100) + ' 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + ANIMALS[animalIdx].art + "</svg>";
       }
       function fullSVG(animalIdx) {
         return '<svg viewBox="0 0 300 300" role="img" aria-label="' + ANIMALS[animalIdx].name + 'の絵">' + ANIMALS[animalIdx].art + "</svg>";
       }
-      function cwDist(a, b) { return (b - a + 6) % 6; }
-      function minDist(a, b) { var c = cwDist(a, b); return Math.min(c, 6 - c); }
-      function matchedOf(state, t) { var n = 0; for (var i = 0; i < 9; i++) if (state[i] === t) n++; return n; }
-      function totalMinDist(state, t) { var s = 0; for (var i = 0; i < 9; i++) s += minDist(state[i], t); return s; }
       function fmtTime(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
       function fmtNum(n) { return n.toLocaleString("ja-JP"); }
+      function keyOf(state) { return state.join(""); }
+      function isSolved(state) { for (var i = 0; i < 9; i++) if (state[i] !== i) return false; return true; }
+      function correctCount(state) { var n = 0; for (var i = 0; i < 8; i++) if (state[i] === i) n++; return n; }
+      function manhattan(state) {
+        var s = 0;
+        for (var i = 0; i < 9; i++) {
+          var v = state[i]; if (v === BLANK) continue;
+          s += Math.abs(Math.floor(i / 3) - Math.floor(v / 3)) + Math.abs((i % 3) - (v % 3));
+        }
+        return s;
+      }
+      /* 空きマスと入れ替えられるタイルの位置一覧 */
+      function neighborIdx(state) {
+        var b = state.indexOf(BLANK), r = Math.floor(b / 3), c = b % 3, out = [];
+        if (r > 0) out.push(b - 3);
+        if (r < 2) out.push(b + 3);
+        if (c > 0) out.push(b - 1);
+        if (c < 2) out.push(b + 1);
+        return out;
+      }
+      function swapped(state, idx) {
+        var b = state.indexOf(BLANK), ns = state.slice();
+        ns[b] = ns[idx]; ns[idx] = BLANK;
+        return ns;
+      }
+      function dirLabel(fromIdx, blankIdx) {
+        if (fromIdx === blankIdx - 1) return "右";
+        if (fromIdx === blankIdx + 1) return "左";
+        if (fromIdx === blankIdx - 3) return "下";
+        return "上";
+      }
+      /* 手順に盤面の進み具合を付けた形へ変換 */
+      function movesWithProgress(start, rawMoves) {
+        var s = start.slice(), out = [];
+        rawMoves.forEach(function (m) {
+          var b = s.indexOf(BLANK);
+          s = swapped(s, s.indexOf(m.tile));
+          out.push({ tile: m.tile, dir: dirLabel(s.indexOf(m.tile) === -1 ? 0 : 0, 0) , fromIdx: m.fromIdx, blankIdx: b, correct: correctCount(s), manh: manhattan(s) });
+        });
+        /* dir は fromIdx と blankIdx から正しく付け直す */
+        var s2 = start.slice();
+        out.forEach(function (m) {
+          var b = s2.indexOf(BLANK), idx = s2.indexOf(m.tile);
+          m.dir = dirLabel(idx, b);
+          m.fromIdx = idx; m.blankIdx = b;
+          s2 = swapped(s2, idx);
+        });
+        return out;
+      }
+      function moveText(m) {
+        return (m.tile + 1) + "番タイル（" + POS_NAMES[m.fromIdx] + "）を" + m.dir + "へスライド　正しい位置 " + m.correct + "/8・ゴールまでの見込み " + m.manh;
+      }
+
+      /* ---------------- solvers ---------------- */
+      /* 優先度つきキュー（二分ヒープ） */
+      function Heap(cmp) { this.a = []; this.cmp = cmp; }
+      Heap.prototype.push = function (x) {
+        var a = this.a; a.push(x);
+        var i = a.length - 1;
+        while (i > 0) { var p = (i - 1) >> 1; if (this.cmp(a[i], a[p]) < 0) { var t = a[i]; a[i] = a[p]; a[p] = t; i = p; } else break; }
+      };
+      Heap.prototype.pop = function () {
+        var a = this.a, top = a[0], last = a.pop();
+        if (a.length) {
+          a[0] = last;
+          var i = 0;
+          while (true) {
+            var l = i * 2 + 1, r = l + 1, m = i;
+            if (l < a.length && this.cmp(a[l], a[m]) < 0) m = l;
+            if (r < a.length && this.cmp(a[r], a[m]) < 0) m = r;
+            if (m === i) break;
+            var t = a[i]; a[i] = a[m]; a[m] = t; i = m;
+          }
+        }
+        return top;
+      };
+      Heap.prototype.size = function () { return this.a.length; };
+
+      function reconstruct(node) {
+        var moves = [];
+        while (node && node.move) { moves.push(node.move); node = node.parent; }
+        moves.reverse();
+        return moves;
+      }
+
+      /* A*：見込み（マンハッタン距離）が小さい盤面から広げ、最短手数でたどり着く */
+      function solveAStar(start) {
+        var t0 = performance.now();
+        var h0 = manhattan(start);
+        var heap = new Heap(function (a, b) { return (a.f - b.f) || (a.h - b.h); });
+        heap.push({ f: h0, g: 0, h: h0, state: start.slice(), parent: null, move: null });
+        var bestG = {}; bestG[keyOf(start)] = 0;
+        var expanded = 0, info = [];
+        info.push("開始：ゴールまでの見込み（マンハッタン距離の合計）は " + h0 + "。実際の最短手数はこれ以上になります。");
+        while (heap.size()) {
+          var node = heap.pop();
+          expanded++;
+          if (isSolved(node.state)) {
+            info.push("見込みが一番小さい盤面を広げ続け、" + fmtNum(expanded) + " 件目でゴールに到達しました。A* の答えは必ず最短手数です。");
+            return { rawMoves: reconstruct(node), explored: expanded, ms: performance.now() - t0, info: info };
+          }
+          if (expanded > 400000) return null;
+          var nbrs = neighborIdx(node.state);
+          for (var k = 0; k < nbrs.length; k++) {
+            var idx = nbrs[k], ns = swapped(node.state, idx), ng = node.g + 1, key = keyOf(ns);
+            if (bestG[key] !== undefined && bestG[key] <= ng) continue;
+            bestG[key] = ng;
+            var nh = manhattan(ns);
+            heap.push({ f: ng + nh, g: ng, h: nh, state: ns, parent: node, move: { tile: node.state[idx] } });
+          }
+        }
+        return null;
+      }
+
+      /* 全探索（幅優先）：浅い深さから全部しらみつぶしに確かめる */
+      function solveBFS(start) {
+        var t0 = performance.now();
+        var visited = {};
+        var startNode = { state: start.slice(), parent: null, move: null, g: 0 };
+        visited[keyOf(start)] = startNode;
+        var queue = [startNode], head = 0, info = [];
+        var curDepth = 0;
+        info.push("深さ0（今の盤面）から調べ始めます。同じ深さの盤面を全部確かめてから、1手深い盤面へ進みます。");
+        while (head < queue.length) {
+          var node = queue[head++];
+          if (node.g > curDepth) {
+            curDepth = node.g;
+            info.push("深さ " + curDepth + " の盤面を調べ始めました（ここまで累計 " + fmtNum(Object.keys(visited).length) + " 件を登録）。");
+          }
+          if (isSolved(node.state)) {
+            info.push("深さ " + node.g + " でゴールを発見。浅い順に全部調べたので、これが最短手数です。調べた盤面は累計 " + fmtNum(Object.keys(visited).length) + " 件でした。");
+            return { rawMoves: reconstruct(node), explored: Object.keys(visited).length, ms: performance.now() - t0, info: info };
+          }
+          var nbrs = neighborIdx(node.state);
+          for (var k = 0; k < nbrs.length; k++) {
+            var idx = nbrs[k], ns = swapped(node.state, idx), key = keyOf(ns);
+            if (visited[key]) continue;
+            var child = { state: ns, parent: node, move: { tile: node.state[idx] }, g: node.g + 1 };
+            visited[key] = child;
+            queue.push(child);
+          }
+        }
+        return null;
+      }
+
+      /* 貪欲法：手数ではなく「見込みが一番良くなる盤面」だけを追う */
+      function solveGreedy(start) {
+        var t0 = performance.now();
+        var heap = new Heap(function (a, b) { return (a.h - b.h) || (b.correct - a.correct); });
+        heap.push({ h: manhattan(start), correct: correctCount(start), state: start.slice(), parent: null, move: null });
+        var closed = {}; closed[keyOf(start)] = true;
+        var expanded = 0, info = [];
+        info.push("かかった手数は気にせず、今いちばんゴールに近そうな盤面（見込みが最小）だけを選び続けます。速い代わりに、遠回りの答えになることがあります。");
+        while (heap.size()) {
+          var node = heap.pop();
+          expanded++;
+          if (isSolved(node.state)) {
+            info.push(fmtNum(expanded) + " 件の盤面を広げてゴールに到達しました。手数が最短とは限りません。");
+            return { rawMoves: reconstruct(node), explored: expanded, ms: performance.now() - t0, info: info };
+          }
+          if (expanded > 400000) return null;
+          var nbrs = neighborIdx(node.state);
+          for (var k = 0; k < nbrs.length; k++) {
+            var idx = nbrs[k], ns = swapped(node.state, idx), key = keyOf(ns);
+            if (closed[key]) continue;
+            closed[key] = true;
+            heap.push({ h: manhattan(ns), correct: correctCount(ns), state: ns, parent: node, move: { tile: node.state[idx] } });
+          }
+        }
+        return null;
+      }
+
+      /* 全詮索（IDA*）：深さの上限を少しずつ上げて、深さ優先で全部たどる */
+      function solveIDAStar(start) {
+        var t0 = performance.now();
+        var info = [];
+        var bound = manhattan(start);
+        var nodes = 0, CAP = 2500000, capped = false;
+        var foundMoves = null;
+        info.push("上限（手数＋見込み）を " + bound + " に置いて、深さ優先で端から端までたどります。見つからなければ上限を少し上げて、最初から全部たどり直します。");
+        function search(state, g, boundNow, pathKeys, moves, prevBlankFrom) {
+          var f = g + manhattan(state);
+          if (f > boundNow) return f;
+          if (isSolved(state)) { foundMoves = moves.slice(); return -1; }
+          if (nodes > CAP) { capped = true; return -1; }
+          var minNext = Infinity;
+          var nbrs = neighborIdx(state);
+          /* 見込みが良くなる順に並べると早く見つかる */
+          var scored = nbrs.map(function (idx) { return { idx: idx, h: manhattan(swapped(state, idx)) }; });
+          scored.sort(function (a, b) { return a.h - b.h; });
+          for (var k = 0; k < scored.length; k++) {
+            var idx = scored[k].idx;
+            if (idx === prevBlankFrom) continue; /* 直前の手をそのまま戻さない */
+            var ns = swapped(state, idx), key = keyOf(ns);
+            if (pathKeys[key]) continue;
+            nodes++;
+            pathKeys[key] = true;
+            moves.push({ tile: state[idx] });
+            var r = search(ns, g + 1, boundNow, pathKeys, moves, state.indexOf(BLANK));
+            if (foundMoves || capped) return -1;
+            moves.pop();
+            delete pathKeys[key];
+            if (r < minNext) minNext = r;
+          }
+          return minNext;
+        }
+        while (!foundMoves && !capped) {
+          var before = nodes;
+          var pathKeys = {}; pathKeys[keyOf(start)] = true;
+          var nextBound = search(start.slice(), 0, bound, pathKeys, [], -1);
+          info.push("上限 " + bound + " で探索：" + fmtNum(nodes - before) + " 件の盤面をたどりました" + (foundMoves ? " → ゴール発見。" : " → 見つからず、上限を上げてやり直します。"));
+          if (foundMoves || capped) break;
+          if (nextBound === Infinity) break;
+          bound = nextBound;
+        }
+        if (capped) {
+          info.push("探索が " + fmtNum(CAP) + " 件を超えたため、この方法では打ち切りました。盤面をシャッフルし直すか、別の方法をお試しください。");
+          return { failed: true, explored: nodes, ms: performance.now() - t0, info: info };
+        }
+        if (!foundMoves) return null;
+        return { rawMoves: foundMoves, explored: nodes, ms: performance.now() - t0, info: info };
+      }
+
+      var METHODS = [
+        { id: "astar", name: "A*（最短手数）", sub: "見込みを使って最速で最短にたどり着く", desc: "「ここまでにかかった手数＋ゴールまでの見込み（各タイルのマンハッタン距離の合計）」が一番小さい盤面から順に広げます。見込みは本当の残り手数を絶対に上回らないため、最初に見つけた答えが必ず最短手数になります。調べる量も少なく済む、賢い探し方です。", solve: solveAStar },
+        { id: "bfs", name: "全探索（幅優先）", sub: "浅い順に全部しらみつぶし", desc: "今の盤面から1手で届く盤面、2手で届く盤面…と、深さごとに全部の盤面をしらみつぶしに確かめます。考えなしに全部調べるので時間と件数はかかりますが、浅い順に見つけるため答えは最短手数です。探索の記録に、深さごとの累計件数が出ます。", solve: solveBFS },
+        { id: "greedy", name: "貪欲法", sub: "近そうな盤面だけを追う近道探し", desc: "かかった手数は無視して、「ゴールまでの見込み」が一番小さい盤面だけを選び続けます。一直線に近づくので速いことが多い代わりに、途中で回り道が必要な盤面では遠回りの答えになることがあります。手数が最短（A*）とどれだけ違うか比べてみてください。", solve: solveGreedy },
+        { id: "ida", name: "全詮索（深さ型 IDA*）", sub: "上限を上げながら深さ優先で全部たどる", desc: "深さ優先で1本の道を端までたどり、上限（手数＋見込み）を超えたら引き返す探し方です。見つからなければ上限を少しだけ上げて、最初から全部たどり直します。答えは最短手数ですが、同じ盤面を何度もたどり直すため、調べた件数は一番多くなりがちです。", solve: solveIDAStar }
+      ];
+      var currentMethod = METHODS[0];
 
       /* ---------------- game state ---------------- */
       var target = 0;
-      var faces = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var tiles = [0, 1, 2, 3, 4, 5, 6, 7, 8];
       var moveCount = 0;
       var undoStack = [];
-      var tapDir = 1;
-      var playing = false; /* solver playback or animation in progress */
-      var solvedFlag = false;
+      var playing = false;      /* アニメーション・再生・探索中は操作を受け付けない */
+      var solvedFlag = true;
       var elapsedBase = 0, startedAt = null, timerId = null;
+      var hintMode = true;
+      var scoreMode = true;
+      var initialOptimal = null; /* シャッフル直後の最短手数（採点の基準） */
+      var currentOptimal = null; /* 現在の盤面からゴールまでの最短手数 */
+      var optimalCache = {};
+      var assistToken = 0;
+      var pendingInitial = false;
 
       var boardEl = document.getElementById("board");
-      var cells = [], inners = [];
-      (function buildBoard() {
-        for (var i = 0; i < 9; i++) {
-          (function (idx) {
+      var pieceEls = {}; /* piece value -> element */
+      var blankEl = document.createElement("div");
+      blankEl.className = "blank-space";
+      blankEl.textContent = "あき";
+      boardEl.appendChild(blankEl);
+      (function buildPieces() {
+        for (var v = 0; v < 8; v++) {
+          (function (piece) {
             var b = document.createElement("button");
             b.type = "button";
-            b.className = "cell";
-            b.setAttribute("aria-label", POS_NAMES[idx] + "のキューブ");
-            var inner = document.createElement("span");
-            inner.className = "cell-inner";
-            var badge = document.createElement("span");
-            badge.className = "badge";
-            badge.textContent = "✓";
-            b.appendChild(inner);
-            b.appendChild(badge);
+            b.className = "piece";
+            b.setAttribute("aria-label", (piece + 1) + "番タイル");
+            b.innerHTML = tileSVG(target, piece) +
+              '<span class="num">' + (piece + 1) + '</span>' +
+              '<span class="badge">✓</span>' +
+              '<span class="hint-tag">つぎはコレ</span>';
+            b.addEventListener("click", function () { playerSlide(piece); });
             boardEl.appendChild(b);
-            cells.push(b); inners.push(inner);
-            var pressTimer = null, longDone = false;
-            b.addEventListener("click", function () {
-              if (longDone) { longDone = false; return; }
-              playerRotate(idx, tapDir);
-            });
-            b.addEventListener("pointerdown", function () {
-              longDone = false;
-              pressTimer = setTimeout(function () { longDone = true; playerRotate(idx, -tapDir); }, 480);
-            });
-            ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
-              b.addEventListener(ev, function () { if (pressTimer) clearTimeout(pressTimer); });
-            });
-            b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-          })(i);
+            pieceEls[piece] = b;
+          })(v);
         }
       })();
 
-      function renderCell(i) {
-        inners[i].innerHTML = tileSVG(faces[i], Math.floor(i / 3), i % 3);
-        cells[i].classList.toggle("matched", faces[i] === target);
+      function posTransform(idx) {
+        return "translate(" + ((idx % 3) * 100) + "%, " + (Math.floor(idx / 3) * 100) + "%)";
       }
-      function renderBoard() { for (var i = 0; i < 9; i++) renderCell(i); updateStats(); }
-
-      function flipTo(i, newFace) {
-        return new Promise(function (resolve) {
-          if (reducedMotion || !inners[i].animate) {
-            faces[i] = newFace; renderCell(i); resolve(); return;
-          }
-          var el = inners[i];
-          var a1 = el.animate(
-            [{ transform: "rotateX(0deg)" }, { transform: "rotateX(90deg)" }],
-            { duration: 105, easing: "ease-in", fill: "forwards" }
-          );
-          a1.onfinish = function () {
-            faces[i] = newFace; renderCell(i);
-            var a2 = el.animate(
-              [{ transform: "rotateX(-90deg)" }, { transform: "rotateX(0deg)" }],
-              { duration: 105, easing: "ease-out", fill: "forwards" }
-            );
-            a2.onfinish = function () { resolve(); };
-            a2.oncancel = function () { resolve(); };
-          };
-          a1.oncancel = function () { faces[i] = newFace; renderCell(i); resolve(); };
-        });
+      function renderBoard() {
+        for (var v = 0; v < 8; v++) {
+          var idx = tiles.indexOf(v), el = pieceEls[v];
+          el.style.transform = posTransform(idx);
+          el.classList.toggle("matched", idx === v);
+          var b = tiles.indexOf(BLANK);
+          var adj = Math.abs(Math.floor(idx / 3) - Math.floor(b / 3)) + Math.abs((idx % 3) - (b % 3)) === 1;
+          el.classList.toggle("movable", adj && !solvedFlag);
+        }
+        blankEl.style.transform = posTransform(tiles.indexOf(BLANK));
+        updateStats();
       }
-      function rotateCell(i, dir) { return flipTo(i, (faces[i] + dir + 6) % 6); }
-
+      function refreshPieceArt() {
+        for (var v = 0; v < 8; v++) {
+          var el = pieceEls[v];
+          el.innerHTML = tileSVG(target, v) +
+            '<span class="num">' + (v + 1) + '</span>' +
+            '<span class="badge">✓</span>' +
+            '<span class="hint-tag">つぎはコレ</span>';
+        }
+      }
       function startTimerIfNeeded() {
         if (startedAt !== null || solvedFlag) return;
         startedAt = Date.now();
@@ -644,39 +916,158 @@
         return elapsedBase + (startedAt !== null ? Math.floor((Date.now() - startedAt) / 1000) : 0);
       }
       function updateStats() {
-        document.getElementById("statMatch").textContent = matchedOf(faces, target) + "/9";
+        document.getElementById("statMatch").textContent = correctCount(tiles) + "/8";
         document.getElementById("statMoves").textContent = moveCount;
         document.getElementById("statTime").textContent = fmtTime(elapsedSec());
       }
 
-      function clearSolverView(note) {
-        stopPlayback();
-        currentResult = null;
-        document.getElementById("stepList").innerHTML = "";
-        setSolveStatus(note || "");
-        setPlayControls();
+      /* ---------------- hint & score (async recompute) ---------------- */
+      var assistBox = document.getElementById("assistBox");
+      var scoreBox = document.getElementById("scoreBox");
+      var scorePctEl = document.getElementById("scorePct");
+      var scoreBarWrap = document.getElementById("scoreBarWrap");
+      var scoreBarEl = document.getElementById("scoreBar");
+      var scoreDetailEl = document.getElementById("scoreDetail");
+      var nextHintEl = document.getElementById("nextHintText");
+      var assistStatusEl = document.getElementById("assistStatus");
+
+      function setScoreThinking() {
+        scorePctEl.textContent = "考え中…";
+        scorePctEl.className = "score-pct thinking";
+        scoreBarWrap.classList.add("thinking");
+        scoreBarWrap.setAttribute("aria-valuenow", "0");
+        scoreDetailEl.textContent = "現在の盤面からゴールまでの最短手数を計算しています…";
+      }
+      function clearHintHighlight() {
+        for (var v = 0; v < 8; v++) pieceEls[v].classList.remove("hint-next");
+      }
+      /* 最適解の再計算は非同期：まず「考え中」を出してから裏で計算する */
+      function scheduleAssist() {
+        assistBox.hidden = !(hintMode || scoreMode);
+        scoreBox.hidden = !scoreMode;
+        nextHintEl.hidden = !hintMode;
+        if (!hintMode) clearHintHighlight();
+        if (!hintMode && !scoreMode) { assistStatusEl.textContent = ""; return; }
+        var token = ++assistToken;
+        var stateAtRequest = tiles.slice();
+        if (scoreMode) setScoreThinking();
+        if (hintMode) { nextHintEl.textContent = "次のおすすめの一手を考え中…"; }
+        assistStatusEl.textContent = "";
+        setTimeout(function () {
+          if (token !== assistToken) return; /* 途中で盤面が変わったら古い計算は捨てる */
+          var key = keyOf(stateAtRequest), cached = optimalCache[key], res = null;
+          if (cached) { res = cached; }
+          else {
+            var solved = solveAStar(stateAtRequest);
+            if (solved) {
+              res = { dist: solved.rawMoves.length, nextTile: solved.rawMoves.length ? solved.rawMoves[0].tile : null, plan: solved.rawMoves.length };
+              optimalCache[key] = res;
+            }
+          }
+          if (!res) return;
+          currentOptimal = res.dist;
+          if (pendingInitial) {
+            initialOptimal = res.dist;
+            pendingInitial = false;
+            optimalCache = {}; optimalCache[key] = res; /* 基準が決まったらキャッシュを仕切り直す */
+          }
+          applyAssist(res);
+        }, 40);
+      }
+      function applyAssist(res) {
+        /* ヒント：おすすめタイルをハイライト */
+        clearHintHighlight();
+        if (hintMode) {
+          if (solvedFlag || res.nextTile === null) {
+            nextHintEl.textContent = initialOptimal !== null
+              ? "完成しています。シャッフル直後の最適解は " + initialOptimal + " 手でした。"
+              : "完成しています。";
+          } else {
+            var idx = tiles.indexOf(res.nextTile);
+            pieceEls[res.nextTile].classList.add("hint-next");
+            var b = tiles.indexOf(BLANK);
+            nextHintEl.textContent = "次のおすすめ：" + (res.nextTile + 1) + "番タイル（" + POS_NAMES[idx] + "）を" + dirLabel(idx, b) + "へスライド（最適解まであと " + res.dist + " 手）";
+          }
+        }
+        /* 採点：完成度％ ＝（1 − 現在の残り最短手数 ÷ シャッフル直後の最短手数）× 100 */
+        if (scoreMode) {
+          scoreBarWrap.classList.remove("thinking");
+          if (initialOptimal === null) {
+            scorePctEl.textContent = "考え中…";
+            scorePctEl.className = "score-pct thinking";
+            scoreDetailEl.textContent = "シャッフル直後の最短手数を計算しています…";
+            return;
+          }
+          if (initialOptimal === 0) {
+            scorePctEl.textContent = "100%";
+            scorePctEl.className = "score-pct";
+            scoreBarEl.style.width = "100%";
+            scoreBarWrap.setAttribute("aria-valuenow", "100");
+            scoreDetailEl.textContent = "完成しています。";
+            return;
+          }
+          var pct = Math.round((1 - res.dist / initialOptimal) * 100);
+          scorePctEl.textContent = pct + "%";
+          scorePctEl.className = "score-pct" + (pct < 0 ? " negative" : "");
+          scoreBarEl.style.width = Math.max(0, Math.min(100, pct)) + "%";
+          scoreBarWrap.setAttribute("aria-valuenow", String(Math.max(0, Math.min(100, pct))));
+          scoreDetailEl.textContent =
+            "最速であと " + res.dist + " 手 ／ シャッフル直後の最短 " + initialOptimal + " 手" +
+            (pct < 0 ? "（スタート直後より " + Math.abs(res.dist - initialOptimal) + " 手ぶん遠ざかっています）" : "") +
+            (res.dist === 0 ? "（完成）" : "");
+        }
       }
 
-      function playerRotate(i, dir) {
-        if (playing || solvedFlag) return;
-        var hadResult = !!currentResult;
-        clearSolverView(hadResult ? "盤面が変わったので、自動回答の結果は消えました。もう一度「自動で解く」を押してください。" : "");
-        startTimerIfNeeded();
-        playing = true;
-        rotateCell(i, dir).then(function () {
-          playing = false;
-          moveCount++;
-          undoStack.push({ cell: i, dir: dir });
-          updateStats();
-          checkWin();
-        });
+      document.getElementById("hintModeBtn").addEventListener("click", function () {
+        hintMode = !hintMode;
+        this.setAttribute("aria-pressed", hintMode ? "true" : "false");
+        scheduleAssist();
+      });
+      document.getElementById("scoreModeBtn").addEventListener("click", function () {
+        scoreMode = !scoreMode;
+        this.setAttribute("aria-pressed", scoreMode ? "true" : "false");
+        scheduleAssist();
+      });
+
+      /* ---------------- play ---------------- */
+      function slidePiece(piece) {
+        var idx = tiles.indexOf(piece), b = tiles.indexOf(BLANK);
+        tiles[b] = piece; tiles[idx] = BLANK;
+        renderBoard();
       }
+      function playerSlide(piece) {
+        if (playing || solvedFlag) return;
+        var idx = tiles.indexOf(piece), b = tiles.indexOf(BLANK);
+        var adj = Math.abs(Math.floor(idx / 3) - Math.floor(b / 3)) + Math.abs((idx % 3) - (b % 3)) === 1;
+        if (!adj) return;
+        clearSolverView("盤面が変わったので、自動回答の結果は消えました。もう一度「自動で解く」を押してください。", true);
+        startTimerIfNeeded();
+        slidePiece(piece);
+        moveCount++;
+        undoStack.push(piece);
+        updateStats();
+        scheduleAssist();
+        checkWin();
+      }
+      document.addEventListener("keydown", function (e) {
+        if (playing || solvedFlag) return;
+        if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.key) < 0) return;
+        var b = tiles.indexOf(BLANK), r = Math.floor(b / 3), c = b % 3, idx = -1;
+        /* 矢印は「空きマスへ滑り込むタイル」の向き：↑なら下のタイルが上へ */
+        if (e.key === "ArrowUp" && r < 2) idx = b + 3;
+        if (e.key === "ArrowDown" && r > 0) idx = b - 3;
+        if (e.key === "ArrowLeft" && c < 2) idx = b + 1;
+        if (e.key === "ArrowRight" && c > 0) idx = b - 1;
+        if (idx >= 0) { e.preventDefault(); playerSlide(tiles[idx]); }
+      });
 
       function checkWin() {
-        if (matchedOf(faces, target) !== 9) return;
+        if (!isSolved(tiles)) return;
         solvedFlag = true;
         stopTimer();
         updateStats();
+        scheduleAssist();
         var cheer = document.getElementById("cheer");
         document.getElementById("cheerText").textContent =
           ANIMALS[target].name + "の絵がそろいました（" + moveCount + "手・" + fmtTime(elapsedSec()) + "）";
@@ -699,21 +1090,45 @@
         setTimeout(function () { cheer.classList.remove("show"); }, 4200);
       }
 
+      function shuffledState() {
+        var s = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        var prevTile = -1;
+        for (var step = 0; step < 90; step++) {
+          var nbrs = neighborIdx(s).filter(function (idx) { return s[idx] !== prevTile; });
+          var idx = nbrs[Math.floor(Math.random() * nbrs.length)];
+          prevTile = s[s.indexOf(BLANK)]; /* 次に空きへ入るタイルの記録ではなく、戻り防止は下で管理 */
+          var tileMoved = s[idx];
+          s = swapped(s, idx);
+          prevTile = tileMoved;
+          /* 直前に動かしたタイルをすぐ戻さないよう、次ループの候補から外す */
+          prevTile = tileMoved;
+        }
+        return s;
+      }
       function newGame(shuffle) {
         stopTimer();
-        elapsedBase = 0; moveCount = 0; undoStack = []; solvedFlag = false;
+        elapsedBase = 0; moveCount = 0; undoStack = [];
         document.getElementById("cheer").classList.remove("show");
-        document.getElementById("hintText").textContent = "";
+        optimalCache = {};
+        currentOptimal = null;
+        clearSolverView("", false);
         if (shuffle) {
-          do {
-            for (var i = 0; i < 9; i++) faces[i] = Math.floor(Math.random() * 6);
-          } while (matchedOf(faces, target) === 9 || totalMinDist(faces, target) < 9);
+          solvedFlag = false;
+          var s = shuffledState();
+          /* 簡単すぎるシャッフルは避ける：見込みが小さければ混ぜ直す */
+          var guard = 0;
+          while ((isSolved(s) || manhattan(s) < 14) && guard++ < 20) s = shuffledState();
+          tiles = s;
+          initialOptimal = null;
+          pendingInitial = true; /* scheduleAssist の最初の計算結果を基準にする */
         } else {
-          for (var j = 0; j < 9; j++) faces[j] = target;
+          tiles = [0, 1, 2, 3, 4, 5, 6, 7, 8];
           solvedFlag = true;
+          initialOptimal = 0;
+          pendingInitial = false;
         }
         renderBoard();
-        clearSolverView("");
+        scheduleAssist();
       }
 
       /* ---------------- side panel ---------------- */
@@ -730,441 +1145,194 @@
           var chips = targetsEl.querySelectorAll(".target-chip");
           chips.forEach(function (c, ci) { c.setAttribute("aria-pressed", ci === target ? "true" : "false"); });
           document.getElementById("sample").innerHTML = fullSVG(target);
-          document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。9個すべてのキューブで、この絵のかけらをそろえます。";
+          document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。タイルをスライドさせて、この絵を盤の上に再現します。右下のマスが空きマスになります。";
+          refreshPieceArt();
           newGame(true);
         });
         targetsEl.appendChild(b);
       });
       document.getElementById("sample").innerHTML = fullSVG(target);
-      document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。9個すべてのキューブで、この絵のかけらをそろえます。";
+      document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。タイルをスライドさせて、この絵を盤の上に再現します。右下のマスが空きマスになります。";
 
       document.getElementById("shuffleBtn").addEventListener("click", function () { if (!playing) newGame(true); });
       document.getElementById("resetBtn").addEventListener("click", function () { if (!playing) newGame(false); });
-      document.getElementById("dirBtn").addEventListener("click", function () {
-        tapDir = -tapDir;
-        this.textContent = "回す向き：" + (tapDir === 1 ? "右回り" : "左回り");
-        this.setAttribute("aria-pressed", tapDir === -1 ? "true" : "false");
-      });
       document.getElementById("undoBtn").addEventListener("click", function () {
         if (playing || !undoStack.length) return;
-        var last = undoStack.pop();
+        var piece = undoStack.pop();
         solvedFlag = false;
         document.getElementById("cheer").classList.remove("show");
-        playing = true;
-        rotateCell(last.cell, -last.dir).then(function () {
-          playing = false; moveCount++; updateStats();
-        });
-      });
-      document.getElementById("hintBtn").addEventListener("click", function () {
-        if (playing || solvedFlag) return;
-        var res = solveAStar(faces, target);
-        var hintText = document.getElementById("hintText");
-        if (!res || !res.moves.length) { hintText.textContent = "もうそろっています。"; return; }
-        var m = res.moves[0];
-        hintText.textContent = "ヒント：" + POS_NAMES[m.cell] + "のキューブを" + (m.dir === 1 ? "右" : "左") + "に回すと「" + ANIMALS[target].name + "」に近づきます。";
-        cells[m.cell].classList.remove("hinting");
-        void cells[m.cell].offsetWidth;
-        cells[m.cell].classList.add("hinting");
+        slidePiece(piece); /* 同じタイルをもう一度滑らせると空きと入れ替わって戻る */
+        moveCount++;
+        updateStats();
+        scheduleAssist();
       });
 
-      /* ---------------- solvers ---------------- */
-      function movesWithProgress(start, t, moves) {
-        var s = start.slice(), out = [];
-        moves.forEach(function (m) {
-          var from = s[m.cell];
-          s[m.cell] = (s[m.cell] + m.dir + 6) % 6;
-          out.push({ cell: m.cell, dir: m.dir, from: from, to: s[m.cell], matched: matchedOf(s, t) });
-        });
-        return out;
-      }
-      function moveText(t, m) {
-        return POS_NAMES[m.cell] + "のキューブを" + (m.dir === 1 ? "右" : "左") + "に回す（" +
-          ANIMALS[m.from].name + " → " + ANIMALS[m.to].name + "）　そろったマス " + m.matched + "/9";
-      }
-
-      /* A* : h = 各マスの最短回転数の合計（実際の残り手数と一致する） */
-      function solveAStar(start, t) {
-        var h0 = totalMinDist(start, t);
-        var open = [{ f: h0, g: 0, h: h0, state: start.slice(), moves: [] }];
-        var bestG = {}; bestG[start.join("")] = 0;
-        var expanded = 0;
-        function popMin() {
-          var bi = 0;
-          for (var i = 1; i < open.length; i++) {
-            if (open[i].f < open[bi].f || (open[i].f === open[bi].f && open[i].g > open[bi].g)) bi = i;
-          }
-          return open.splice(bi, 1)[0];
-        }
-        while (open.length) {
-          var node = popMin();
-          expanded++;
-          if (node.h === 0) {
-            return { moves: movesWithProgress(start, t, node.moves), explored: expanded, exploredLabel: "展開した盤面 " + fmtNum(expanded) + " 件" };
-          }
-          if (expanded > 600000) return null;
-          for (var c = 0; c < 9; c++) {
-            for (var d = 0; d < 2; d++) {
-              var dir = d === 0 ? 1 : -1;
-              var ns = node.state.slice();
-              ns[c] = (ns[c] + dir + 6) % 6;
-              var ng = node.g + 1, key = ns.join("");
-              if (bestG[key] !== undefined && bestG[key] <= ng) continue;
-              bestG[key] = ng;
-              var nh = totalMinDist(ns, t);
-              open.push({ f: ng + nh, g: ng, h: nh, state: ns, moves: node.moves.concat([{ cell: c, dir: dir }]) });
-            }
-          }
-        }
-        return null;
-      }
-
-      /* 貪欲法：そろったマス数が一番増える手を選び続ける */
-      function solveGreedy(start, t) {
-        var s = start.slice(), raw = [], evaluated = 0, guard = 0;
-        var seen = {}; seen[s.join("")] = true;
-        while (matchedOf(s, t) < 9 && guard++ < 300) {
-          var curMatch = matchedOf(s, t), curDist = totalMinDist(s, t);
-          var cands = [];
-          for (var c = 0; c < 9; c++) {
-            for (var d = 0; d < 2; d++) {
-              var dir = d === 0 ? 1 : -1;
-              var ns = s.slice(); ns[c] = (ns[c] + dir + 6) % 6;
-              evaluated++;
-              cands.push({ cell: c, dir: dir, match: matchedOf(ns, t), dist: totalMinDist(ns, t), key: ns.join("") });
-            }
-          }
-          cands.sort(function (a, b) {
-            if (b.match !== a.match) return b.match - a.match;
-            var av = seen[a.key] ? 1 : 0, bv = seen[b.key] ? 1 : 0;
-            if (av !== bv) return av - bv;
-            if (a.dist !== b.dist) return a.dist - b.dist;
-            if (a.cell !== b.cell) return a.cell - b.cell;
-            return b.dir - a.dir;
-          });
-          var pick = cands[0];
-          s[pick.cell] = (s[pick.cell] + pick.dir + 6) % 6;
-          seen[s.join("")] = true;
-          raw.push({ cell: pick.cell, dir: pick.dir, reason: pick.match > curMatch
-            ? "そろったマスが " + curMatch + " → " + pick.match + " に増える手"
-            : "そろうマスは増えないので、見込みの手数が一番減る手を選んだ" });
-        }
-        var moves = movesWithProgress(start, t, raw);
-        moves.forEach(function (m, i) { m.reason = raw[i].reason; });
-        return { moves: moves, explored: evaluated, exploredLabel: "評価した手 " + fmtNum(evaluated) + " 件", solved: matchedOf(s, t) === 9 };
-      }
-
-      /* ランダム：運任せ */
-      function solveRandom(start, t) {
-        var s = start.slice(), raw = [], best = matchedOf(s, t), milestones = [];
-        var lastCell = -1, lastDir = 0, steps = 0, CAP = 999;
-        while (matchedOf(s, t) < 9 && steps < CAP) {
-          var wrong = [];
-          for (var i = 0; i < 9; i++) if (s[i] !== t) wrong.push(i);
-          var cell = wrong[Math.floor(Math.random() * wrong.length)];
-          var dir = Math.random() < 0.5 ? 1 : -1;
-          if (cell === lastCell && dir === -lastDir && Math.random() < 0.7) dir = -dir;
-          s[cell] = (s[cell] + dir + 6) % 6;
-          raw.push({ cell: cell, dir: dir });
-          lastCell = cell; lastDir = dir; steps++;
-          var m = matchedOf(s, t);
-          if (m > best) best = m;
-          if (steps % 150 === 0) milestones.push(steps + " 手目：いままでで一番そろったのは " + best + "/9 マス");
-        }
-        var solved = matchedOf(s, t) === 9;
-        return {
-          moves: solved ? movesWithProgress(start, t, raw) : [],
-          explored: steps, exploredLabel: "試した手 " + fmtNum(steps) + " 件",
-          solved: solved, milestones: milestones, best: best
-        };
-      }
-
-      /* 全探索：組み合わせを 000… から順にすべて確かめる（非同期で進捗を出す） */
-      function solveBruteForce(start, t, onProgress) {
-        return new Promise(function (resolve) {
-          var digits = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-          var match = t === 0 ? 9 : 0;
-          var checked = 1;
-          var milestones = [{ checked: 1, combo: digits.slice() }];
-          var TOTAL = 10077696;
-          function chunk() {
-            var n = 0;
-            while (n < 400000) {
-              if (match === 9) { finish(); return; }
-              var i = 0;
-              while (true) {
-                if (digits[i] === t) match--;
-                digits[i] = (digits[i] + 1) % 6;
-                if (digits[i] === t) match++;
-                if (digits[i] !== 0) break;
-                i++;
-              }
-              checked++; n++;
-              if (checked % 500000 === 0) milestones.push({ checked: checked, combo: digits.slice() });
-              if (match === 9) { finish(); return; }
-            }
-            onProgress(checked, digits, TOTAL);
-            setTimeout(chunk, 0);
-          }
-          function finish() {
-            onProgress(checked, digits, TOTAL);
-            var raw = [];
-            for (var c = 0; c < 9; c++) {
-              var cw = cwDist(start[c], t);
-              for (var k = 0; k < cw; k++) raw.push({ cell: c, dir: 1 });
-            }
-            resolve({
-              moves: movesWithProgress(start, t, raw),
-              explored: checked,
-              exploredLabel: "確かめた組み合わせ " + fmtNum(checked) + " 件",
-              milestones: milestones, solved: true
-            });
-          }
-          if (match === 9) { finish(); return; }
-          onProgress(0, digits, TOTAL);
-          setTimeout(chunk, 0);
-        });
-      }
-
-      /* ---------------- solver UI ---------------- */
-      var METHODS = [
-        { id: "brute", name: "全探索", sub: "総当たりで全部しらべる", desc: "面の組み合わせを 000… の順に端からすべて確かめる方法です。候補を1件ずつチェックするので時間はかかりますが、しらみつぶしに探すため必ず解にたどり着きます。見つけた組み合わせへは、タップと同じ右回りだけで合わせます。" },
-        { id: "astar", name: "最短手数", sub: "A*探索", desc: "「あと何手でそろうか」の見込みが小さい盤面から順に広げていく方法です。見込みが実際の残り手数と一致するので無駄な寄り道が少なく、たどり着いた解は必ず一番少ない手数になります。" },
-        { id: "greedy", name: "貪欲法", sub: "その場で一番そろう手を選ぶ", desc: "毎回、その場でそろったマス数が一番増える手を選び続ける方法です。考える量は少ないのですが、先のことを考えないので、遠回りになることがあります。各ステップに、なぜその手を選んだかを表示します。" },
-        { id: "random", name: "ランダム", sub: "運任せ（参考）", desc: "そろっていないキューブをでたらめに回し続ける方法です。999手まで試しますが、解ける確率はとても低く、ふつうは解けません。方針を持って探すことの大切さを比べるための参考です。" }
-      ];
-      var currentMethod = "astar";
-      var currentResult = null;
-      var resultsByMethod = {};
+      /* ---------------- solver UI & playback ---------------- */
+      var currentResult = null;   /* { method, moves, explored, ms, startState } */
+      var playIndex = 0;
+      var playTimer = null;
+      var compareRows = [];
 
       var methodsEl = document.getElementById("methods");
       METHODS.forEach(function (m) {
         var b = document.createElement("button");
         b.type = "button";
         b.className = "method-btn";
-        b.setAttribute("aria-pressed", m.id === currentMethod ? "true" : "false");
+        b.setAttribute("aria-pressed", m === currentMethod ? "true" : "false");
         b.innerHTML = m.name + "<small>" + m.sub + "</small>";
         b.addEventListener("click", function () {
-          currentMethod = m.id;
+          currentMethod = m;
           methodsEl.querySelectorAll(".method-btn").forEach(function (x, xi) {
-            x.setAttribute("aria-pressed", METHODS[xi].id === currentMethod ? "true" : "false");
+            x.setAttribute("aria-pressed", METHODS[xi] === currentMethod ? "true" : "false");
           });
-          document.getElementById("methodDesc").textContent = m.desc;
+          document.getElementById("methodDesc").textContent = currentMethod.desc;
         });
         methodsEl.appendChild(b);
       });
-      document.getElementById("methodDesc").textContent = METHODS[1].desc;
+      document.getElementById("methodDesc").textContent = currentMethod.desc;
 
-      var stepListEl = document.getElementById("stepList");
-      var solveStatusEl = document.getElementById("solveStatus");
-      function setSolveStatus(html) { solveStatusEl.innerHTML = html; }
-      function methodName(id) { for (var i = 0; i < METHODS.length; i++) if (METHODS[i].id === id) return METHODS[i].name; return id; }
-
-      function renderMini(combo, t) {
-        var mb = document.getElementById("miniBoard");
-        var html = "";
-        for (var i = 0; i < 9; i++) html += "<div>" + tileSVG(combo[i], Math.floor(i / 3), i % 3) + "</div>";
-        mb.innerHTML = html;
-        document.getElementById("miniWrap").hidden = false;
-      }
-
-      function renderResult(res) {
-        stepListEl.innerHTML = "";
-        (res.logItems || []).forEach(function (txt) {
-          var li = document.createElement("li");
-          li.className = "info";
-          li.textContent = txt;
-          stepListEl.appendChild(li);
-        });
-        res.moves.forEach(function (m, i) {
-          var li = document.createElement("li");
-          li.dataset.moveIndex = i;
-          li.textContent = moveText(target, m) + (m.reason ? " ― " + m.reason : "");
-          stepListEl.appendChild(li);
-        });
-      }
-
-      function renderCompare() {
-        var ids = Object.keys(resultsByMethod);
-        var box = document.getElementById("compareBody");
-        if (!ids.length) {
-          box.innerHTML = '<p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p>';
-          return;
-        }
-        var bestMoves = Infinity;
-        ids.forEach(function (id) { var r = resultsByMethod[id]; if (r.solved && r.moves < bestMoves) bestMoves = r.moves; });
-        var html = "<table><thead><tr><th>解き方</th><th>結果</th><th class='num'>手数</th><th class='num'>探した量</th><th class='num'>時間</th></tr></thead><tbody>";
-        METHODS.forEach(function (m) {
-          var r = resultsByMethod[m.id];
-          if (!r) return;
-          var best = r.solved && r.moves === bestMoves;
-          html += "<tr" + (best ? " class='best'" : "") + "><td>" + m.name + "</td><td>" +
-            (r.solved ? "解けた" : "解けなかった") + "</td><td class='num'>" +
-            (r.solved ? r.moves : "―") + "</td><td class='num'>" + r.exploredLabel + "</td><td class='num'>" +
-            (r.ms < 1000 ? Math.round(r.ms) + " ミリ秒" : (r.ms / 1000).toFixed(1) + " 秒") + "</td></tr>";
-        });
-        html += "</tbody></table>";
-        box.innerHTML = html;
-      }
-
-      /* ---------------- playback ---------------- */
-      var pb = { idx: 0, timer: null, playingNow: false, base: null };
+      function setSolveStatus(html) { document.getElementById("solveStatus").innerHTML = html; }
       function setPlayControls() {
-        var has = !!currentResult && currentResult.solved && currentResult.moves.length > 0;
-        document.getElementById("playBtn").disabled = !has;
-        document.getElementById("stepBtn").disabled = !has || pb.playingNow;
-        document.getElementById("rewindBtn").disabled = !has;
-        document.getElementById("playBtn").textContent = pb.playingNow ? "一時停止" : (has && pb.idx >= currentResult.moves.length && pb.idx > 0 ? "もう一度再生" : "再生");
-      }
-      function markSteps() {
-        stepListEl.querySelectorAll("li[data-move-index]").forEach(function (li) {
-          var i = parseInt(li.dataset.moveIndex, 10);
-          li.classList.toggle("done", i < pb.idx);
-          li.classList.toggle("current", i === pb.idx - 1 && pb.idx > 0);
-        });
-        var cur = stepListEl.querySelector("li.current");
-        if (cur) cur.scrollIntoView({ block: "nearest" });
-      }
-      function applyBoard(state) {
-        faces = state.slice();
-        renderBoard();
-      }
-      function resetPlayback() {
-        if (!currentResult) return;
-        pb.idx = 0;
-        applyBoard(pb.base);
-        markSteps();
-        setPlayControls();
+        var has = !!currentResult;
+        document.getElementById("playBtn").disabled = !has || playIndex >= currentResult.moves.length;
+        document.getElementById("stepBtn").disabled = !has || playIndex >= currentResult.moves.length;
+        document.getElementById("rewindBtn").disabled = !has || playIndex === 0;
+        document.getElementById("playBtn").textContent = playTimer ? "一時停止" : "再生";
       }
       function stopPlayback() {
-        if (pb.timer) { clearTimeout(pb.timer); pb.timer = null; }
-        pb.playingNow = false;
+        if (playTimer) { clearInterval(playTimer); playTimer = null; }
+        setPlayControls();
       }
-      function playbackStep() {
-        if (!currentResult || pb.idx >= currentResult.moves.length) { stopPlayback(); setPlayControls(); return Promise.resolve(); }
-        var m = currentResult.moves[pb.idx];
-        pb.idx++;
-        markSteps();
-        return rotateCell(m.cell, m.dir).then(function () { updateStats(); });
+      function clearSolverView(note, onlyIfResult) {
+        if (onlyIfResult && !currentResult) { return; }
+        stopPlayback();
+        currentResult = null;
+        playIndex = 0;
+        document.getElementById("stepList").innerHTML = "";
+        document.getElementById("solveLog").hidden = true;
+        document.getElementById("solveLog").innerHTML = "";
+        setSolveStatus(note || "");
+        setPlayControls();
       }
-      function playLoop() {
-        if (!pb.playingNow) return;
-        if (pb.idx >= currentResult.moves.length) {
-          stopPlayback(); setPlayControls();
-          setSolveStatus("<span class='ok'>再生が終わりました。" + ANIMALS[target].name + "の絵がそろっています。</span>");
+      function renderStepList() {
+        var ol = document.getElementById("stepList");
+        ol.innerHTML = "";
+        if (!currentResult) return;
+        currentResult.moves.forEach(function (m, i) {
+          var li = document.createElement("li");
+          li.textContent = moveText(m);
+          if (i < playIndex) li.className = "done";
+          if (i === playIndex) li.className = "current";
+          ol.appendChild(li);
+        });
+        var cur = ol.querySelector("li.current");
+        if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+      }
+      function renderCompare() {
+        var body = document.getElementById("compareBody");
+        if (!compareRows.length) {
+          body.innerHTML = '<p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p>';
           return;
         }
-        playbackStep().then(function () {
-          if (!pb.playingNow) return;
-          pb.timer = setTimeout(playLoop, parseInt(document.getElementById("speedSel").value, 10));
+        var best = Math.min.apply(null, compareRows.map(function (r) { return r.moves; }));
+        var html = '<table><thead><tr><th>解き方</th><th class="num">手数</th><th class="num">調べた盤面</th><th class="num">計算時間</th></tr></thead><tbody>';
+        compareRows.forEach(function (r) {
+          html += '<tr' + (r.moves === best ? ' class="best"' : "") + '>' +
+            '<td data-label="解き方">' + r.name + "</td>" +
+            '<td class="num" data-label="手数">' + r.moves + " 手" + (r.moves === best ? "（最短）" : "") + "</td>" +
+            '<td class="num" data-label="調べた盤面">' + fmtNum(r.explored) + " 件</td>" +
+            '<td class="num" data-label="計算時間">' + (r.ms < 1000 ? Math.round(r.ms) + " ミリ秒" : (r.ms / 1000).toFixed(1) + " 秒") + "</td></tr>";
         });
+        html += "</tbody></table>";
+        body.innerHTML = html;
+      }
+      function applyPlaybackMove() {
+        var m = currentResult.moves[playIndex];
+        slidePiece(m.tile);
+        playIndex++;
+        moveCount++;
+        updateStats();
+        renderStepList();
+        setPlayControls();
+        if (playIndex >= currentResult.moves.length) {
+          stopPlayback();
+          solvedFlag = false; /* checkWin に任せる */
+          scheduleAssist();
+          checkWin();
+        }
       }
       document.getElementById("playBtn").addEventListener("click", function () {
         if (!currentResult) return;
-        if (pb.playingNow) { stopPlayback(); setPlayControls(); return; }
-        if (pb.idx >= currentResult.moves.length) resetPlayback();
-        pb.playingNow = true;
-        playing = true;
+        if (playTimer) { stopPlayback(); return; }
+        var speed = parseInt(document.getElementById("speedSel").value, 10);
+        playTimer = setInterval(function () {
+          if (!currentResult || playIndex >= currentResult.moves.length) { stopPlayback(); return; }
+          applyPlaybackMove();
+        }, speed);
         setPlayControls();
-        playLoop();
-        var watcher = setInterval(function () {
-          if (!pb.playingNow) { playing = false; clearInterval(watcher); }
-        }, 200);
       });
       document.getElementById("stepBtn").addEventListener("click", function () {
-        if (!currentResult || pb.playingNow) return;
-        playing = true;
-        playbackStep().then(function () { playing = false; setPlayControls(); });
+        if (!currentResult || playIndex >= currentResult.moves.length) return;
+        stopPlayback();
+        applyPlaybackMove();
       });
       document.getElementById("rewindBtn").addEventListener("click", function () {
-        stopPlayback(); playing = false;
-        resetPlayback();
-      });
-
-      /* ---------------- run solver ---------------- */
-      var solving = false;
-      document.getElementById("solveBtn").addEventListener("click", function () {
-        if (solving || playing) return;
+        if (!currentResult) return;
         stopPlayback();
-        document.getElementById("cheer").classList.remove("show");
+        tiles = currentResult.startState.slice();
+        playIndex = 0;
         solvedFlag = false;
-        var start = faces.slice();
-        var t = target;
-        var method = currentMethod;
-        var t0 = performance.now();
-        stepListEl.innerHTML = "";
-        document.getElementById("miniWrap").hidden = true;
-        currentResult = null;
+        document.getElementById("cheer").classList.remove("show");
+        renderBoard();
+        renderStepList();
         setPlayControls();
-
-        if (matchedOf(start, t) === 9) {
-          setSolveStatus("今の盤面はもうそろっています。シャッフルしてから解いてみてください。");
-          return;
+        scheduleAssist();
+      });
+      document.getElementById("speedSel").addEventListener("change", function () {
+        if (playTimer) {
+          document.getElementById("playBtn").click();
+          document.getElementById("playBtn").click();
         }
-
-        if (method === "brute") {
-          solving = true;
-          document.getElementById("solveBtn").disabled = true;
-          var prog = document.getElementById("progress");
-          var bar = document.getElementById("progressBar");
-          prog.hidden = false; bar.style.width = "0%";
-          setSolveStatus("全探索で探しています…（候補を端から確かめています）");
-          solveBruteForce(start, t, function (checked, combo, total) {
-            bar.style.width = Math.min(100, (checked / total) * 100) + "%";
-            setSolveStatus("全探索で探しています… 確かめた候補 " + fmtNum(checked) + " / " + fmtNum(total) + " 件");
-            if (checked % 1200000 < 400000) renderMini(combo, t);
-          }).then(function (res) {
-            solving = false;
-            document.getElementById("solveBtn").disabled = false;
-            prog.hidden = true;
-            finishSolve(method, res, performance.now() - t0, start);
-          });
-          return;
-        }
-
-        var res = null;
-        if (method === "astar") res = solveAStar(start, t);
-        else if (method === "greedy") res = solveGreedy(start, t);
-        else if (method === "random") res = solveRandom(start, t);
-        if (res && method === "astar") res.solved = true;
-        finishSolve(method, res, performance.now() - t0, start);
       });
 
-      function finishSolve(method, res, ms, start) {
-        if (!res) {
-          setSolveStatus("<span class='fail'>探索が上限に達して、解を見つけられませんでした。</span>");
-          return;
-        }
-        pb.base = start.slice();
-        pb.idx = 0;
-        var logItems = [];
-        if (method === "brute") {
-          res.milestones.forEach(function (ms2) {
-            logItems.push("候補 " + fmtNum(ms2.checked) + " 件目をチェック：組み合わせ " + ms2.combo.join("") + " はそろっていない");
-          });
-          logItems.push("候補 " + fmtNum(res.explored) + " 件目で、全部の面が「" + ANIMALS[target].name + "」になる組み合わせが見つかりました。");
-          logItems.push("見つけた組み合わせへ、今の盤面から右回りだけで合わせる手順が続きます。");
-        }
-        if (method === "random") {
-          res.milestones.forEach(function (txt) { logItems.push(txt); });
-          if (!res.solved) logItems.push("999手試しましたが、そろいませんでした（一番そろったときで " + res.best + "/9 マス）。盤面は変わっていません。");
-        }
-        res.logItems = logItems;
-        currentResult = res;
-        renderResult(res);
-        resultsByMethod[method] = {
-          solved: res.solved, moves: res.moves.length,
-          exploredLabel: res.exploredLabel, ms: ms
-        };
-        renderCompare();
-        if (res.solved) {
-          setSolveStatus("<span class='ok'>" + methodName(method) + "で解けました。</span> 手数 " + res.moves.length +
-            " 手、" + res.exploredLabel + "、計算時間 " + (ms < 1000 ? Math.round(ms) + " ミリ秒" : (ms / 1000).toFixed(1) + " 秒") +
-            "。「再生」か「1手進める」で、盤面に再現できます。");
-        } else {
-          setSolveStatus("<span class='fail'>" + methodName(method) + "では解けませんでした。</span> " + res.exploredLabel + "。別の方法で解いてみてください。");
-        }
-        setPlayControls();
-      }
+      document.getElementById("solveBtn").addEventListener("click", function () {
+        if (playing) return;
+        if (isSolved(tiles)) { setSolveStatus("もう完成しています。シャッフルしてから解いてみてください。"); return; }
+        stopPlayback();
+        playing = true;
+        setSolveStatus("「" + currentMethod.name + "」で探索中…（考え中）");
+        var startState = tiles.slice();
+        var method = currentMethod;
+        setTimeout(function () {
+          var res = method.solve(startState);
+          playing = false;
+          if (!res || res.failed) {
+            currentResult = null; playIndex = 0;
+            document.getElementById("stepList").innerHTML = "";
+            var log = document.getElementById("solveLog");
+            if (res && res.info) {
+              log.innerHTML = res.info.map(function (t) { return "<div>" + t + "</div>"; }).join("");
+              log.hidden = false;
+            }
+            setSolveStatus('<span class="fail">この方法では解き切れませんでした。別の方法をお試しください。</span>');
+            setPlayControls();
+            return;
+          }
+          var moves = movesWithProgress(startState, res.rawMoves);
+          currentResult = { method: method, moves: moves, explored: res.explored, ms: res.ms, startState: startState };
+          playIndex = 0;
+          var logEl = document.getElementById("solveLog");
+          logEl.innerHTML = res.info.map(function (t) { return "<div>" + t + "</div>"; }).join("");
+          logEl.hidden = false;
+          setSolveStatus('<span class="ok">解けました：' + moves.length + " 手</span>（" + method.name + "／調べた盤面 " + fmtNum(res.explored) + " 件／計算 " +
+            (res.ms < 1000 ? Math.round(res.ms) + " ミリ秒" : (res.ms / 1000).toFixed(1) + " 秒") + "）。「再生」か「1手進める」で、1手ずつ盤面に再現できます。");
+          compareRows = compareRows.filter(function (r) { return r.id !== method.id; });
+          compareRows.push({ id: method.id, name: method.name, moves: moves.length, explored: res.explored, ms: res.ms });
+          renderCompare();
+          renderStepList();
+          setPlayControls();
+        }, 40);
+      });
 
       /* ---------------- init ---------------- */
       newGame(true);
