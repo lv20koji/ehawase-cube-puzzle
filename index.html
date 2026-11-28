@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>絵合わせキューブパズル</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9efe2;
+        --bg-soft: #f4f6ec;
+        --panel: #fbfaf3;
+        --ink: #33302a;
+        --ink-soft: #6b6455;
+        --line: #d8d2bd;
+        --green: #33523f;
+        --green-bright: #4c7a57;
+        --amber: #e8a13a;
+        --wood-hi: #f6ddab;
+        --wood-face: #f0d49c;
+        --wood-edge: #d9b878;
+        --tray-hi: #a06a38;
+        --tray: #7d4f27;
+        --tray-lo: #5d3a1c;
+        --ok: #4c9a58;
+        --danger: #c14b3f;
+        --shadow: 0 10px 24px rgba(51, 42, 20, 0.16);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1d2620;
+          --bg-soft: #232e27;
+          --panel: #28332b;
+          --ink: #edeade;
+          --ink-soft: #b9bfae;
+          --line: #43503f;
+          --green: #9cc4a4;
+          --green-bright: #7fb48c;
+          --tray-hi: #7c5327;
+          --tray: #5f3f1e;
+          --tray-lo: #452c13;
+          --shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+        font-weight: 500;
+        line-height: 1.65;
+      }
+      button, select { font: inherit; }
+      button { cursor: pointer; }
+      :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 56px; }
+
+      header.top { margin: 6px 0 18px; }
+      header.top h1 {
+        font-size: clamp(1.7rem, 5.5vw, 2.5rem);
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        margin: 0 0 6px;
+        color: var(--green);
+      }
+      header.top p { margin: 0; max-width: 42em; color: var(--ink-soft); font-size: 0.98rem; }
+
+      .game {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 22px;
+        align-items: start;
+      }
+      @media (max-width: 820px) {
+        .game { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      /* ---------- wooden tray & cubes ---------- */
+      .tray {
+        position: relative;
+        background: linear-gradient(160deg, var(--tray-hi), var(--tray) 55%, var(--tray-lo));
+        border-radius: 20px;
+        padding: clamp(12px, 3vw, 20px);
+        box-shadow: var(--shadow), inset 0 2px 0 rgba(255, 235, 200, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+      }
+      .tray::before {
+        content: "";
+        position: absolute; inset: 6px;
+        border-radius: 15px;
+        border: 2px solid rgba(60, 35, 12, 0.35);
+        pointer-events: none;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: clamp(6px, 1.6vw, 10px);
+      }
+      .cell {
+        position: relative;
+        aspect-ratio: 1 / 1;
+        border: none;
+        border-radius: 12px;
+        padding: 0;
+        background: linear-gradient(155deg, var(--wood-hi), var(--wood-face) 60%, var(--wood-edge));
+        box-shadow: inset 0 2px 0 rgba(255, 252, 240, 0.75), inset 0 -4px 0 rgba(146, 102, 40, 0.35), 0 3px 6px rgba(40, 24, 4, 0.35);
+        perspective: 600px;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        min-height: 44px;
+      }
+      .cell-inner {
+        position: absolute; inset: 0;
+        border-radius: 12px;
+        overflow: hidden;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+      .cell svg { display: block; width: 100%; height: 100%; }
+      .cell .badge {
+        position: absolute; top: 5px; right: 5px;
+        width: 22px; height: 22px;
+        border-radius: 50%;
+        background: var(--ok);
+        color: #fff;
+        font-size: 13px; font-weight: 800;
+        display: none;
+        align-items: center; justify-content: center;
+        box-shadow: 0 1px 3px rgba(0,0,0,.3);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .cell.matched .badge { display: flex; }
+      .cell.matched { box-shadow: inset 0 0 0 3px var(--ok), inset 0 2px 0 rgba(255,252,240,.75), 0 3px 6px rgba(40,24,4,.35); }
+      @keyframes hintPulse {
+        0%, 100% { box-shadow: inset 0 0 0 3px var(--amber), 0 3px 6px rgba(40,24,4,.35); }
+        50% { box-shadow: inset 0 0 0 6px var(--amber), 0 3px 10px rgba(40,24,4,.45); }
+      }
+      .cell.hinting { animation: hintPulse 0.7s ease-in-out 3; }
+
+      .board-tools {
+        display: flex; flex-wrap: wrap; gap: 8px;
+        margin-top: 12px;
+      }
+      .board-tools .spacer { flex: 1; }
+
+      /* ---------- buttons ---------- */
+      .btn {
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 2px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        font-weight: 700;
+        font-size: 0.95rem;
+        display: inline-flex; align-items: center; gap: 6px;
+      }
+      .btn:hover { border-color: var(--green-bright); }
+      .btn.primary { background: var(--green); border-color: var(--green); color: #fdfdf6; }
+      @media (prefers-color-scheme: dark) { .btn.primary { color: #14231a; background: var(--green-bright); border-color: var(--green-bright); } }
+      .btn.small { min-height: 40px; padding: 6px 13px; font-size: 0.88rem; }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      .btn[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #3a2a08; }
+
+      /* ---------- side panel ---------- */
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: var(--shadow);
+      }
+      .panel h2 { font-size: 1.02rem; font-weight: 800; margin: 0 0 10px; color: var(--green); }
+      .panel section + section { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 16px; }
+
+      .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .target-chip {
+        border: 2px solid var(--line);
+        background: var(--bg-soft);
+        border-radius: 12px;
+        padding: 6px 4px 4px;
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        font-weight: 700; font-size: 0.85rem; color: var(--ink);
+        min-height: 44px;
+      }
+      .target-chip svg { width: 44px; height: 44px; border-radius: 7px; display: block; }
+      .target-chip[aria-pressed="true"] { border-color: var(--green-bright); background: #e5efdd; color: var(--green); }
+      @media (prefers-color-scheme: dark) { .target-chip[aria-pressed="true"] { background: #31473a; color: var(--green); } }
+
+      .sample {
+        border-radius: 12px; overflow: hidden;
+        border: 2px solid var(--wood-edge);
+        box-shadow: 0 3px 8px rgba(40,24,4,.18);
+        line-height: 0;
+      }
+      .sample svg { width: 100%; height: auto; display: block; }
+      .sample-cap { font-size: 0.85rem; color: var(--ink-soft); margin-top: 6px; line-height: 1.5; }
+
+      .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+      .stat { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; }
+      .stat b { display: block; font-size: 1.25rem; font-weight: 800; color: var(--green); line-height: 1.25; }
+      .stat span { font-size: 0.78rem; color: var(--ink-soft); }
+      .panel .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .howto { font-size: 0.88rem; color: var(--ink-soft); margin: 0; padding-left: 1.2em; }
+      .howto li { margin: 2px 0; }
+
+      /* ---------- celebration ---------- */
+      .cheer {
+        position: absolute; inset: 0;
+        display: none;
+        align-items: center; justify-content: center;
+        pointer-events: none; z-index: 5;
+      }
+      .cheer.show { display: flex; }
+      .cheer .card {
+        background: rgba(255, 253, 244, 0.96);
+        color: #33523f;
+        border-radius: 16px;
+        padding: 18px 26px;
+        text-align: center;
+        box-shadow: 0 14px 34px rgba(30, 20, 4, 0.35);
+        border: 3px solid var(--amber);
+      }
+      .cheer .card b { font-size: 1.5rem; font-weight: 800; display: block; }
+      .cheer .card span { font-size: 0.92rem; }
+      .star {
+        position: absolute;
+        width: 12px; height: 12px;
+        background: var(--amber);
+        clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+        animation: burst 0.9s ease-out forwards;
+        z-index: 6;
+      }
+      @keyframes burst {
+        from { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 1; }
+        to { transform: translate(var(--dx), var(--dy)) scale(1.15) rotate(160deg); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .star { animation: none; display: none; }
+        .cell.hinting { animation: none; box-shadow: inset 0 0 0 4px var(--amber); }
+      }
+
+      /* ---------- solver ---------- */
+      .solver {
+        margin-top: 26px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px 16px;
+        box-shadow: var(--shadow);
+      }
+      .solver h2 { margin: 0 0 6px; font-size: 1.3rem; font-weight: 800; color: var(--green); }
+      .solver .intro { margin: 0 0 14px; color: var(--ink-soft); max-width: 46em; font-size: 0.95rem; }
+      .methods { display: flex; flex-wrap: wrap; gap: 8px; }
+      .method-btn {
+        min-height: 44px;
+        border-radius: 12px;
+        border: 2px solid var(--line);
+        background: var(--bg-soft);
+        padding: 8px 14px;
+        font-weight: 800;
+        color: var(--ink);
+        text-align: left;
+      }
+      .method-btn small { display: block; font-weight: 500; font-size: 0.76rem; color: var(--ink-soft); }
+      .method-btn[aria-pressed="true"] { border-color: var(--green-bright); background: #e5efdd; color: var(--green); }
+      @media (prefers-color-scheme: dark) { .method-btn[aria-pressed="true"] { background: #31473a; } }
+      .method-desc {
+        margin: 12px 0 0;
+        background: var(--bg-soft);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 0.92rem;
+        max-width: 52em;
+      }
+      .solver-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+      .solver-actions .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .solver-actions label { font-size: 0.88rem; font-weight: 700; color: var(--ink-soft); }
+      select {
+        min-height: 40px; border-radius: 10px; border: 2px solid var(--line);
+        background: var(--panel); color: var(--ink); padding: 4px 8px; font-weight: 700;
+      }
+      .solve-status { margin-top: 12px; font-weight: 700; min-height: 1.6em; }
+      .solve-status .ok { color: var(--ok); }
+      .solve-status .fail { color: var(--danger); }
+      .progress {
+        height: 12px; border-radius: 999px; background: var(--bg-soft);
+        border: 1px solid var(--line); overflow: hidden; margin-top: 8px;
+      }
+      .progress > div { height: 100%; width: 0%; background: var(--green-bright); transition: width 0.15s linear; }
+
+      .solve-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 190px;
+        gap: 18px;
+        margin-top: 14px;
+        align-items: start;
+      }
+      @media (max-width: 700px) { .solve-body { grid-template-columns: minmax(0, 1fr); } }
+      .step-list {
+        margin: 0; padding: 0 0 0 1.6em;
+        max-height: 340px; overflow: auto;
+        font-size: 0.92rem;
+      }
+      .step-list li { padding: 4px 8px; border-radius: 8px; margin: 2px 0; }
+      .step-list li.info { list-style: none; margin-left: -1.2em; color: var(--ink-soft); font-size: 0.86rem; }
+      .step-list li.done { color: var(--ink-soft); }
+      .step-list li.done::marker { color: var(--ok); }
+      .step-list li.current { background: #fdf3d7; color: #4a3805; font-weight: 700; }
+      @media (prefers-color-scheme: dark) { .step-list li.current { background: #4d4020; color: #ffe9a8; } }
+      .step-list:empty::after { content: "まだ解いていません。「自動で解く」を押すと、手順がここに並びます。"; color: var(--ink-soft); font-size: 0.9rem; }
+
+      .mini-wrap h3 { font-size: 0.9rem; margin: 0 0 8px; color: var(--green); font-weight: 800; }
+      .mini-board {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+        background: var(--tray); padding: 6px; border-radius: 10px;
+        max-width: 190px;
+      }
+      .mini-board div { border-radius: 4px; overflow: hidden; line-height: 0; }
+      .mini-board svg { width: 100%; height: auto; display: block; }
+      .mini-note { font-size: 0.8rem; color: var(--ink-soft); margin-top: 6px; max-width: 190px; }
+
+      .compare { margin-top: 20px; overflow-x: auto; }
+      .compare h3 { font-size: 1rem; font-weight: 800; color: var(--green); margin: 0 0 8px; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.92rem; min-width: 480px; }
+      th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+      th { color: var(--ink-soft); font-size: 0.82rem; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+      tr.best td { font-weight: 800; color: var(--green); }
+      .compare .empty-note { color: var(--ink-soft); font-size: 0.9rem; }
+
+      footer.note { margin-top: 22px; color: var(--ink-soft); font-size: 0.85rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <h1>絵合わせキューブパズル</h1>
+        <p>木のトレイに並んだ9個のキューブには、それぞれ6つの面に動物の絵のかけらが描かれています。キューブをタップして回し、お題の動物の絵を完成させてください。</p>
+      </header>
+
+      <div class="game">
+        <div>
+          <div class="tray" id="tray">
+            <div class="board" id="board" role="group" aria-label="キューブの盤面"></div>
+            <div class="cheer" id="cheer" aria-live="polite">
+              <div class="card"><b>完成！</b><span id="cheerText"></span></div>
+            </div>
+          </div>
+          <div class="board-tools">
+            <button class="btn small" id="dirBtn" aria-pressed="false" title="タップで回る向きを切り替えます">回す向き：右回り</button>
+            <button class="btn small" id="undoBtn">1手もどす</button>
+            <button class="btn small" id="hintBtn">ヒント</button>
+            <span class="spacer"></span>
+            <span id="hintText" role="status" style="align-self:center;font-weight:700;font-size:.9rem;"></span>
+          </div>
+        </div>
+
+        <aside class="panel">
+          <section>
+            <h2>お題の動物</h2>
+            <div class="targets" id="targets"></div>
+          </section>
+          <section>
+            <h2>見本</h2>
+            <div class="sample" id="sample"></div>
+            <p class="sample-cap" id="sampleCap"></p>
+          </section>
+          <section>
+            <h2>進み具合</h2>
+            <div class="stats">
+              <div class="stat"><b id="statMatch">0/9</b><span>そろったマス</span></div>
+              <div class="stat"><b id="statMoves">0</b><span>手数</span></div>
+              <div class="stat"><b id="statTime">0:00</b><span>時間</span></div>
+            </div>
+            <div class="actions">
+              <button class="btn primary" id="shuffleBtn">シャッフル</button>
+              <button class="btn" id="resetBtn">お題の絵にもどす</button>
+            </div>
+          </section>
+          <section>
+            <h2>あそび方</h2>
+            <ul class="howto">
+              <li>キューブをタップすると、面が1つ回ります。</li>
+              <li>長押し（右クリック）すると、反対向きに回ります。</li>
+              <li>チェックが付いたマスは、その動物の絵がそろっています。</li>
+              <li>9マス全部にチェックが付けば完成です。</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      <section class="solver" aria-labelledby="solverTitle">
+        <h2 id="solverTitle">自動で解く</h2>
+        <p class="intro">解き方を選んで「自動で解く」を押すと、今の盤面をコンピュータが解きます。解く過程は下の手順リストに出るので、再生ボタンで1手ずつ盤面に再現できます。方法ごとに、手数も探した量も大きく変わります。</p>
+
+        <div class="methods" id="methods" role="group" aria-label="解き方の選択"></div>
+        <p class="method-desc" id="methodDesc"></p>
+
+        <div class="solver-actions">
+          <button class="btn primary" id="solveBtn">自動で解く</button>
+          <span class="group" role="group" aria-label="再生コントロール">
+            <button class="btn small" id="playBtn" disabled>再生</button>
+            <button class="btn small" id="stepBtn" disabled>1手進める</button>
+            <button class="btn small" id="rewindBtn" disabled>最初から</button>
+            <label for="speedSel">速さ</label>
+            <select id="speedSel">
+              <option value="750">ゆっくり</option>
+              <option value="420" selected>ふつう</option>
+              <option value="180">はやい</option>
+            </select>
+          </span>
+        </div>
+
+        <p class="solve-status" id="solveStatus" role="status"></p>
+        <div class="progress" id="progress" hidden><div id="progressBar"></div></div>
+
+        <div class="solve-body">
+          <ol class="step-list" id="stepList"></ol>
+          <div class="mini-wrap" id="miniWrap" hidden>
+            <h3>探索中の盤面</h3>
+            <div class="mini-board" id="miniBoard"></div>
+            <p class="mini-note">全探索が今チェックしている面の組み合わせです。候補を1件ずつ確かめながら、そろった組み合わせを探しています。</p>
+          </div>
+        </div>
+
+        <div class="compare">
+          <h3>解き方の比べた結果</h3>
+          <div id="compareBody"><p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p></div>
+        </div>
+      </section>
+
+      <footer class="note">自動回答の計算はすべてこのページの中で行われます。全探索は最大で 6 の9乗 = 10,077,696 件の組み合わせを確かめるため、少し時間がかかります。</footer>
+    </div>
+
+    <script>
+      "use strict";
+      var INK = "#4a3226";
+      function S(inner) {
+        return '<rect x="0" y="0" width="300" height="300" fill="#f0d49c"/>' +
+          '<path d="M0 100 H300 M0 200 H300" stroke="#e2c184" stroke-width="3"/>' + inner;
+      }
+      function eye(cx, cy) { return '<circle cx="' + cx + '" cy="' + cy + '" r="8" fill="' + INK + '"/><circle cx="' + (cx + 3) + '" cy="' + (cy - 3) + '" r="2.6" fill="#fff"/>'; }
+
+      var ANIMALS = [
+        { name: "いぬ", art: S(
+          '<circle cx="252" cy="46" r="17" fill="#f6c453" stroke="' + INK + '" stroke-width="5"/>' +
+          '<path d="M252 16v-8M252 76v8M222 46h-8M282 46h8M231 25l-6-6M273 25l6-6M231 67l-6 6M273 67l6 6" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
+          '<ellipse cx="150" cy="238" rx="96" ry="54" fill="#f6c453" stroke="' + INK + '" stroke-width="7"/>' +
+          '<circle cx="208" cy="242" r="16" fill="#e89b3c"/>' +
+          '<circle cx="102" cy="256" r="11" fill="#e89b3c"/>' +
+          '<path d="M238 226 q34 4 40 -22" fill="none" stroke="' + INK + '" stroke-width="6" stroke-linecap="round"/>' +
+          '<path d="M84 82 C48 90 42 152 58 198 C65 217 86 216 94 197 C104 168 102 118 96 94 C93 84 92 80 84 82 Z" fill="#d64541" stroke="' + INK + '" stroke-width="7" stroke-linejoin="round"/>' +
+          '<path d="M216 82 C252 90 258 152 242 198 C235 217 214 216 206 197 C196 168 198 118 204 94 C207 84 208 80 216 82 Z" fill="#d64541" stroke="' + INK + '" stroke-width="7" stroke-linejoin="round"/>' +
+          '<circle cx="150" cy="128" r="78" fill="#f6c453" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="150" cy="166" rx="41" ry="31" fill="#fbe3b0"/>' +
+          '<ellipse cx="150" cy="155" rx="14" ry="10" fill="' + INK + '"/>' +
+          '<path d="M150 165 q0 11 -11 13 M150 165 q0 11 11 13" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
+          eye(117, 120) + eye(183, 120) +
+          '<circle cx="96" cy="150" r="10" fill="#f2a65a" opacity="0.65"/><circle cx="204" cy="150" r="10" fill="#f2a65a" opacity="0.65"/>'
+        ) },
+        { name: "にわとり", art: S(
+          '<path d="M196 108 q44 -34 66 -8 q-26 6 -34 22 q22 -2 30 12 q-30 10 -48 -6 Z" fill="#f8d568" stroke="' + INK + '" stroke-width="6" stroke-linejoin="round"/>' +
+          '<ellipse cx="150" cy="192" rx="88" ry="80" fill="#ffffff" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="94" cy="200" rx="24" ry="40" fill="#fdebd0" stroke="' + INK + '" stroke-width="5" transform="rotate(14 94 200)"/>' +
+          '<ellipse cx="206" cy="200" rx="24" ry="40" fill="#fdebd0" stroke="' + INK + '" stroke-width="5" transform="rotate(-14 206 200)"/>' +
+          '<circle cx="150" cy="106" r="50" fill="#ffffff" stroke="' + INK + '" stroke-width="7"/>' +
+          '<circle cx="128" cy="60" r="14" fill="#e2483d" stroke="' + INK + '" stroke-width="5"/>' +
+          '<circle cx="152" cy="52" r="16" fill="#e2483d" stroke="' + INK + '" stroke-width="5"/>' +
+          '<circle cx="174" cy="62" r="13" fill="#e2483d" stroke="' + INK + '" stroke-width="5"/>' +
+          '<path d="M136 122 h28 l-14 20 Z" fill="#f5a623" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
+          '<path d="M150 142 q-2 10 -8 12 M150 142 q2 10 8 12" fill="none" stroke="#e2483d" stroke-width="5" stroke-linecap="round"/>' +
+          eye(131, 102) + eye(169, 102) +
+          '<ellipse cx="232" cy="256" rx="17" ry="22" fill="#f7c8d8" stroke="' + INK + '" stroke-width="5" transform="rotate(18 232 256)"/>' +
+          '<ellipse cx="262" cy="240" rx="13" ry="17" fill="#fbe3b0" stroke="' + INK + '" stroke-width="5" transform="rotate(24 262 240)"/>' +
+          '<path d="M128 276 v14 M118 290 h20 M172 276 v14 M162 290 h20" stroke="#f5a623" stroke-width="6" stroke-linecap="round"/>'
+        ) },
+        { name: "ことり", art: S(
+          '<g stroke="' + INK + '" stroke-width="5" fill="' + INK + '"><ellipse cx="238" cy="106" rx="10" ry="7" transform="rotate(-20 238 106)"/><path d="M247 104 V70" fill="none" stroke-linecap="round"/><path d="M247 70 q14 2 12 16 q-4 -8 -12 -8" stroke="none"/></g>' +
+          '<path d="M238 236 v18 M226 254 h24" stroke="#f5a623" stroke-width="6" stroke-linecap="round"/>' +
+          '<ellipse cx="150" cy="176" rx="82" ry="86" fill="#7fbf3f" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="150" cy="206" rx="48" ry="52" fill="#eaf6c8"/>' +
+          '<ellipse cx="82" cy="188" rx="20" ry="38" fill="#5fa832" stroke="' + INK + '" stroke-width="5" transform="rotate(16 82 188)"/>' +
+          '<ellipse cx="218" cy="188" rx="20" ry="38" fill="#5fa832" stroke="' + INK + '" stroke-width="5" transform="rotate(-16 218 188)"/>' +
+          '<path d="M138 92 q2 -24 22 -30 q4 18 -8 28 q22 -6 30 6 q-20 12 -36 4 q-8 -3 -8 -8 Z" fill="#5fa832" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
+          '<path d="M136 160 h28 l-14 18 Z" fill="#f5a623" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
+          eye(124, 140) + eye(176, 140) +
+          '<circle cx="104" cy="168" r="10" fill="#a8d86e" opacity="0.8"/><circle cx="196" cy="168" r="10" fill="#a8d86e" opacity="0.8"/>'
+        ) },
+        { name: "うさぎ", art: S(
+          '<ellipse cx="150" cy="266" rx="82" ry="32" fill="#f39c4b" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="116" cy="76" rx="21" ry="60" fill="#fce8c8" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="184" cy="76" rx="21" ry="60" fill="#fce8c8" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="116" cy="82" rx="9" ry="38" fill="#f6a8b8"/>' +
+          '<ellipse cx="184" cy="82" rx="9" ry="38" fill="#f6a8b8"/>' +
+          '<circle cx="150" cy="172" r="72" fill="#fce8c8" stroke="' + INK + '" stroke-width="7"/>' +
+          eye(122, 162) + eye(178, 162) +
+          '<path d="M142 190 h16 l-8 10 Z" fill="#f28ba0" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/>' +
+          '<path d="M150 200 v8 M150 208 q-8 8 -16 4 M150 208 q8 8 16 4" fill="none" stroke="' + INK + '" stroke-width="4.5" stroke-linecap="round"/>' +
+          '<rect x="140" y="212" width="20" height="14" rx="3" fill="#ffffff" stroke="' + INK + '" stroke-width="4"/>' +
+          '<path d="M150 212 v14" stroke="' + INK + '" stroke-width="3"/>' +
+          '<circle cx="102" cy="196" r="11" fill="#f6a8b8" opacity="0.75"/><circle cx="198" cy="196" r="11" fill="#f6a8b8" opacity="0.75"/>' +
+          '<g transform="rotate(24 238 246)"><path d="M224 226 l28 20 l-10 14 l-28 -20 Z" fill="#f5822a" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/><path d="M226 228 q-12 -12 -4 -22 q10 4 12 14 q2 -12 12 -14 q4 12 -6 20" fill="#5fa832" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/></g>'
+        ) },
+        { name: "ぶた", art: S(
+          '<path d="M248 132 q26 -6 20 -26 q-3 -13 -15 -10 q-10 3 -7 12" fill="none" stroke="' + INK + '" stroke-width="6" stroke-linecap="round"/>' +
+          '<path d="M88 100 L72 52 L120 68 Z" fill="#f28ba0" stroke="' + INK + '" stroke-width="6" stroke-linejoin="round"/>' +
+          '<path d="M212 100 L228 52 L180 68 Z" fill="#f28ba0" stroke="' + INK + '" stroke-width="6" stroke-linejoin="round"/>' +
+          '<circle cx="150" cy="162" r="90" fill="#f7a8b8" stroke="' + INK + '" stroke-width="7"/>' +
+          '<ellipse cx="150" cy="180" rx="37" ry="27" fill="#fbd0da" stroke="' + INK + '" stroke-width="6"/>' +
+          '<ellipse cx="137" cy="180" rx="5.5" ry="9" fill="' + INK + '"/><ellipse cx="163" cy="180" rx="5.5" ry="9" fill="' + INK + '"/>' +
+          eye(110, 138) + eye(190, 138) +
+          '<path d="M132 224 q18 10 36 0" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
+          '<circle cx="94" cy="184" r="12" fill="#f28ba0" opacity="0.65"/><circle cx="206" cy="184" r="12" fill="#f28ba0" opacity="0.65"/>' +
+          '<path d="M104 252 v18 M96 272 h18 M182 252 v18 M174 272 h18" stroke="' + INK + '" stroke-width="6" stroke-linecap="round"/>'
+        ) },
+        { name: "ねこ", art: S(
+          '<path d="M220 244 q48 -8 42 -52 q-2 -18 -16 -24" fill="none" stroke="#9b8bd4" stroke-width="17" stroke-linecap="round"/>' +
+          '<path d="M220 244 q48 -8 42 -52 q-2 -18 -16 -24" fill="none" stroke="' + INK + '" stroke-width="3" stroke-dasharray="1 26" stroke-linecap="round" opacity="0.55"/>' +
+          '<ellipse cx="150" cy="254" rx="72" ry="40" fill="#9b8bd4" stroke="' + INK + '" stroke-width="7"/>' +
+          '<path d="M84 108 L76 46 L136 72 Z" fill="#9b8bd4" stroke="' + INK + '" stroke-width="7" stroke-linejoin="round"/>' +
+          '<path d="M216 108 L224 46 L164 72 Z" fill="#9b8bd4" stroke="' + INK + '" stroke-width="7" stroke-linejoin="round"/>' +
+          '<path d="M92 96 L88 64 L118 78 Z" fill="#f6a8b8"/><path d="M208 96 L212 64 L182 78 Z" fill="#f6a8b8"/>' +
+          '<circle cx="150" cy="152" r="77" fill="#b7a6e0" stroke="' + INK + '" stroke-width="7"/>' +
+          '<path d="M128 84 v16 M150 80 v18 M172 84 v16" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
+          eye(119, 146) + eye(181, 146) +
+          '<path d="M142 168 h16 l-8 10 Z" fill="#f28ba0" stroke="' + INK + '" stroke-width="4" stroke-linejoin="round"/>' +
+          '<path d="M150 178 q0 8 -9 9 M150 178 q0 8 9 9" fill="none" stroke="' + INK + '" stroke-width="4.5" stroke-linecap="round"/>' +
+          '<path d="M52 148 h34 M56 168 l32 -4 M248 148 h-34 M244 168 l-32 -4" stroke="' + INK + '" stroke-width="4.5" stroke-linecap="round"/>' +
+          '<g fill="#8b7bc7" opacity="0.85"><ellipse cx="46" cy="252" rx="11" ry="9"/><circle cx="30" cy="238" r="5"/><circle cx="44" cy="232" r="5"/><circle cx="58" cy="238" r="5"/></g>'
+        ) }
+      ];
+
+      var POS_NAMES = ["左上", "上", "右上", "左", "まんなか", "右", "左下", "下", "右下"];
+      var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function tileSVG(animalIdx, row, col) {
+        return '<svg viewBox="' + (col * 100) + " " + (row * 100) + ' 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + ANIMALS[animalIdx].art + "</svg>";
+      }
+      function fullSVG(animalIdx) {
+        return '<svg viewBox="0 0 300 300" role="img" aria-label="' + ANIMALS[animalIdx].name + 'の絵">' + ANIMALS[animalIdx].art + "</svg>";
+      }
+      function cwDist(a, b) { return (b - a + 6) % 6; }
+      function minDist(a, b) { var c = cwDist(a, b); return Math.min(c, 6 - c); }
+      function matchedOf(state, t) { var n = 0; for (var i = 0; i < 9; i++) if (state[i] === t) n++; return n; }
+      function totalMinDist(state, t) { var s = 0; for (var i = 0; i < 9; i++) s += minDist(state[i], t); return s; }
+      function fmtTime(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
+      function fmtNum(n) { return n.toLocaleString("ja-JP"); }
+
+      /* ---------------- game state ---------------- */
+      var target = 0;
+      var faces = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var moveCount = 0;
+      var undoStack = [];
+      var tapDir = 1;
+      var playing = false; /* solver playback or animation in progress */
+      var solvedFlag = false;
+      var elapsedBase = 0, startedAt = null, timerId = null;
+
+      var boardEl = document.getElementById("board");
+      var cells = [], inners = [];
+      (function buildBoard() {
+        for (var i = 0; i < 9; i++) {
+          (function (idx) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "cell";
+            b.setAttribute("aria-label", POS_NAMES[idx] + "のキューブ");
+            var inner = document.createElement("span");
+            inner.className = "cell-inner";
+            var badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = "✓";
+            b.appendChild(inner);
+            b.appendChild(badge);
+            boardEl.appendChild(b);
+            cells.push(b); inners.push(inner);
+            var pressTimer = null, longDone = false;
+            b.addEventListener("click", function () {
+              if (longDone) { longDone = false; return; }
+              playerRotate(idx, tapDir);
+            });
+            b.addEventListener("pointerdown", function () {
+              longDone = false;
+              pressTimer = setTimeout(function () { longDone = true; playerRotate(idx, -tapDir); }, 480);
+            });
+            ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+              b.addEventListener(ev, function () { if (pressTimer) clearTimeout(pressTimer); });
+            });
+            b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+          })(i);
+        }
+      })();
+
+      function renderCell(i) {
+        inners[i].innerHTML = tileSVG(faces[i], Math.floor(i / 3), i % 3);
+        cells[i].classList.toggle("matched", faces[i] === target);
+      }
+      function renderBoard() { for (var i = 0; i < 9; i++) renderCell(i); updateStats(); }
+
+      function flipTo(i, newFace) {
+        return new Promise(function (resolve) {
+          if (reducedMotion || !inners[i].animate) {
+            faces[i] = newFace; renderCell(i); resolve(); return;
+          }
+          var el = inners[i];
+          var a1 = el.animate(
+            [{ transform: "rotateX(0deg)" }, { transform: "rotateX(90deg)" }],
+            { duration: 105, easing: "ease-in", fill: "forwards" }
+          );
+          a1.onfinish = function () {
+            faces[i] = newFace; renderCell(i);
+            var a2 = el.animate(
+              [{ transform: "rotateX(-90deg)" }, { transform: "rotateX(0deg)" }],
+              { duration: 105, easing: "ease-out", fill: "forwards" }
+            );
+            a2.onfinish = function () { resolve(); };
+            a2.oncancel = function () { resolve(); };
+          };
+          a1.oncancel = function () { faces[i] = newFace; renderCell(i); resolve(); };
+        });
+      }
+      function rotateCell(i, dir) { return flipTo(i, (faces[i] + dir + 6) % 6); }
+
+      function startTimerIfNeeded() {
+        if (startedAt !== null || solvedFlag) return;
+        startedAt = Date.now();
+        timerId = setInterval(updateStats, 500);
+      }
+      function stopTimer() {
+        if (startedAt !== null) { elapsedBase += Math.floor((Date.now() - startedAt) / 1000); startedAt = null; }
+        if (timerId) { clearInterval(timerId); timerId = null; }
+      }
+      function elapsedSec() {
+        return elapsedBase + (startedAt !== null ? Math.floor((Date.now() - startedAt) / 1000) : 0);
+      }
+      function updateStats() {
+        document.getElementById("statMatch").textContent = matchedOf(faces, target) + "/9";
+        document.getElementById("statMoves").textContent = moveCount;
+        document.getElementById("statTime").textContent = fmtTime(elapsedSec());
+      }
+
+      function clearSolverView(note) {
+        stopPlayback();
+        currentResult = null;
+        document.getElementById("stepList").innerHTML = "";
+        setSolveStatus(note || "");
+        setPlayControls();
+      }
+
+      function playerRotate(i, dir) {
+        if (playing || solvedFlag) return;
+        var hadResult = !!currentResult;
+        clearSolverView(hadResult ? "盤面が変わったので、自動回答の結果は消えました。もう一度「自動で解く」を押してください。" : "");
+        startTimerIfNeeded();
+        playing = true;
+        rotateCell(i, dir).then(function () {
+          playing = false;
+          moveCount++;
+          undoStack.push({ cell: i, dir: dir });
+          updateStats();
+          checkWin();
+        });
+      }
+
+      function checkWin() {
+        if (matchedOf(faces, target) !== 9) return;
+        solvedFlag = true;
+        stopTimer();
+        updateStats();
+        var cheer = document.getElementById("cheer");
+        document.getElementById("cheerText").textContent =
+          ANIMALS[target].name + "の絵がそろいました（" + moveCount + "手・" + fmtTime(elapsedSec()) + "）";
+        cheer.classList.add("show");
+        if (!reducedMotion) {
+          var tray = document.getElementById("tray");
+          for (var k = 0; k < 14; k++) {
+            var st = document.createElement("span");
+            st.className = "star";
+            var ang = (Math.PI * 2 * k) / 14 + Math.random() * 0.4;
+            var dist = 90 + Math.random() * 130;
+            st.style.left = "50%"; st.style.top = "50%";
+            st.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+            st.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+            st.style.background = ["#e8a13a", "#d64541", "#4c9a58", "#7fbf3f"][k % 4];
+            tray.appendChild(st);
+            (function (el) { setTimeout(function () { el.remove(); }, 1000); })(st);
+          }
+        }
+        setTimeout(function () { cheer.classList.remove("show"); }, 4200);
+      }
+
+      function newGame(shuffle) {
+        stopTimer();
+        elapsedBase = 0; moveCount = 0; undoStack = []; solvedFlag = false;
+        document.getElementById("cheer").classList.remove("show");
+        document.getElementById("hintText").textContent = "";
+        if (shuffle) {
+          do {
+            for (var i = 0; i < 9; i++) faces[i] = Math.floor(Math.random() * 6);
+          } while (matchedOf(faces, target) === 9 || totalMinDist(faces, target) < 9);
+        } else {
+          for (var j = 0; j < 9; j++) faces[j] = target;
+          solvedFlag = true;
+        }
+        renderBoard();
+        clearSolverView("");
+      }
+
+      /* ---------------- side panel ---------------- */
+      var targetsEl = document.getElementById("targets");
+      ANIMALS.forEach(function (a, idx) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "target-chip";
+        b.setAttribute("aria-pressed", idx === target ? "true" : "false");
+        b.innerHTML = fullSVG(idx) + "<span>" + a.name + "</span>";
+        b.addEventListener("click", function () {
+          if (playing) return;
+          target = idx;
+          var chips = targetsEl.querySelectorAll(".target-chip");
+          chips.forEach(function (c, ci) { c.setAttribute("aria-pressed", ci === target ? "true" : "false"); });
+          document.getElementById("sample").innerHTML = fullSVG(target);
+          document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。9個すべてのキューブで、この絵のかけらをそろえます。";
+          newGame(true);
+        });
+        targetsEl.appendChild(b);
+      });
+      document.getElementById("sample").innerHTML = fullSVG(target);
+      document.getElementById("sampleCap").textContent = "お題は「" + ANIMALS[target].name + "」。9個すべてのキューブで、この絵のかけらをそろえます。";
+
+      document.getElementById("shuffleBtn").addEventListener("click", function () { if (!playing) newGame(true); });
+      document.getElementById("resetBtn").addEventListener("click", function () { if (!playing) newGame(false); });
+      document.getElementById("dirBtn").addEventListener("click", function () {
+        tapDir = -tapDir;
+        this.textContent = "回す向き：" + (tapDir === 1 ? "右回り" : "左回り");
+        this.setAttribute("aria-pressed", tapDir === -1 ? "true" : "false");
+      });
+      document.getElementById("undoBtn").addEventListener("click", function () {
+        if (playing || !undoStack.length) return;
+        var last = undoStack.pop();
+        solvedFlag = false;
+        document.getElementById("cheer").classList.remove("show");
+        playing = true;
+        rotateCell(last.cell, -last.dir).then(function () {
+          playing = false; moveCount++; updateStats();
+        });
+      });
+      document.getElementById("hintBtn").addEventListener("click", function () {
+        if (playing || solvedFlag) return;
+        var res = solveAStar(faces, target);
+        var hintText = document.getElementById("hintText");
+        if (!res || !res.moves.length) { hintText.textContent = "もうそろっています。"; return; }
+        var m = res.moves[0];
+        hintText.textContent = "ヒント：" + POS_NAMES[m.cell] + "のキューブを" + (m.dir === 1 ? "右" : "左") + "に回すと「" + ANIMALS[target].name + "」に近づきます。";
+        cells[m.cell].classList.remove("hinting");
+        void cells[m.cell].offsetWidth;
+        cells[m.cell].classList.add("hinting");
+      });
+
+      /* ---------------- solvers ---------------- */
+      function movesWithProgress(start, t, moves) {
+        var s = start.slice(), out = [];
+        moves.forEach(function (m) {
+          var from = s[m.cell];
+          s[m.cell] = (s[m.cell] + m.dir + 6) % 6;
+          out.push({ cell: m.cell, dir: m.dir, from: from, to: s[m.cell], matched: matchedOf(s, t) });
+        });
+        return out;
+      }
+      function moveText(t, m) {
+        return POS_NAMES[m.cell] + "のキューブを" + (m.dir === 1 ? "右" : "左") + "に回す（" +
+          ANIMALS[m.from].name + " → " + ANIMALS[m.to].name + "）　そろったマス " + m.matched + "/9";
+      }
+
+      /* A* : h = 各マスの最短回転数の合計（実際の残り手数と一致する） */
+      function solveAStar(start, t) {
+        var h0 = totalMinDist(start, t);
+        var open = [{ f: h0, g: 0, h: h0, state: start.slice(), moves: [] }];
+        var bestG = {}; bestG[start.join("")] = 0;
+        var expanded = 0;
+        function popMin() {
+          var bi = 0;
+          for (var i = 1; i < open.length; i++) {
+            if (open[i].f < open[bi].f || (open[i].f === open[bi].f && open[i].g > open[bi].g)) bi = i;
+          }
+          return open.splice(bi, 1)[0];
+        }
+        while (open.length) {
+          var node = popMin();
+          expanded++;
+          if (node.h === 0) {
+            return { moves: movesWithProgress(start, t, node.moves), explored: expanded, exploredLabel: "展開した盤面 " + fmtNum(expanded) + " 件" };
+          }
+          if (expanded > 600000) return null;
+          for (var c = 0; c < 9; c++) {
+            for (var d = 0; d < 2; d++) {
+              var dir = d === 0 ? 1 : -1;
+              var ns = node.state.slice();
+              ns[c] = (ns[c] + dir + 6) % 6;
+              var ng = node.g + 1, key = ns.join("");
+              if (bestG[key] !== undefined && bestG[key] <= ng) continue;
+              bestG[key] = ng;
+              var nh = totalMinDist(ns, t);
+              open.push({ f: ng + nh, g: ng, h: nh, state: ns, moves: node.moves.concat([{ cell: c, dir: dir }]) });
+            }
+          }
+        }
+        return null;
+      }
+
+      /* 貪欲法：そろったマス数が一番増える手を選び続ける */
+      function solveGreedy(start, t) {
+        var s = start.slice(), raw = [], evaluated = 0, guard = 0;
+        var seen = {}; seen[s.join("")] = true;
+        while (matchedOf(s, t) < 9 && guard++ < 300) {
+          var curMatch = matchedOf(s, t), curDist = totalMinDist(s, t);
+          var cands = [];
+          for (var c = 0; c < 9; c++) {
+            for (var d = 0; d < 2; d++) {
+              var dir = d === 0 ? 1 : -1;
+              var ns = s.slice(); ns[c] = (ns[c] + dir + 6) % 6;
+              evaluated++;
+              cands.push({ cell: c, dir: dir, match: matchedOf(ns, t), dist: totalMinDist(ns, t), key: ns.join("") });
+            }
+          }
+          cands.sort(function (a, b) {
+            if (b.match !== a.match) return b.match - a.match;
+            var av = seen[a.key] ? 1 : 0, bv = seen[b.key] ? 1 : 0;
+            if (av !== bv) return av - bv;
+            if (a.dist !== b.dist) return a.dist - b.dist;
+            if (a.cell !== b.cell) return a.cell - b.cell;
+            return b.dir - a.dir;
+          });
+          var pick = cands[0];
+          s[pick.cell] = (s[pick.cell] + pick.dir + 6) % 6;
+          seen[s.join("")] = true;
+          raw.push({ cell: pick.cell, dir: pick.dir, reason: pick.match > curMatch
+            ? "そろったマスが " + curMatch + " → " + pick.match + " に増える手"
+            : "そろうマスは増えないので、見込みの手数が一番減る手を選んだ" });
+        }
+        var moves = movesWithProgress(start, t, raw);
+        moves.forEach(function (m, i) { m.reason = raw[i].reason; });
+        return { moves: moves, explored: evaluated, exploredLabel: "評価した手 " + fmtNum(evaluated) + " 件", solved: matchedOf(s, t) === 9 };
+      }
+
+      /* ランダム：運任せ */
+      function solveRandom(start, t) {
+        var s = start.slice(), raw = [], best = matchedOf(s, t), milestones = [];
+        var lastCell = -1, lastDir = 0, steps = 0, CAP = 999;
+        while (matchedOf(s, t) < 9 && steps < CAP) {
+          var wrong = [];
+          for (var i = 0; i < 9; i++) if (s[i] !== t) wrong.push(i);
+          var cell = wrong[Math.floor(Math.random() * wrong.length)];
+          var dir = Math.random() < 0.5 ? 1 : -1;
+          if (cell === lastCell && dir === -lastDir && Math.random() < 0.7) dir = -dir;
+          s[cell] = (s[cell] + dir + 6) % 6;
+          raw.push({ cell: cell, dir: dir });
+          lastCell = cell; lastDir = dir; steps++;
+          var m = matchedOf(s, t);
+          if (m > best) best = m;
+          if (steps % 150 === 0) milestones.push(steps + " 手目：いままでで一番そろったのは " + best + "/9 マス");
+        }
+        var solved = matchedOf(s, t) === 9;
+        return {
+          moves: solved ? movesWithProgress(start, t, raw) : [],
+          explored: steps, exploredLabel: "試した手 " + fmtNum(steps) + " 件",
+          solved: solved, milestones: milestones, best: best
+        };
+      }
+
+      /* 全探索：組み合わせを 000… から順にすべて確かめる（非同期で進捗を出す） */
+      function solveBruteForce(start, t, onProgress) {
+        return new Promise(function (resolve) {
+          var digits = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          var match = t === 0 ? 9 : 0;
+          var checked = 1;
+          var milestones = [{ checked: 1, combo: digits.slice() }];
+          var TOTAL = 10077696;
+          function chunk() {
+            var n = 0;
+            while (n < 400000) {
+              if (match === 9) { finish(); return; }
+              var i = 0;
+              while (true) {
+                if (digits[i] === t) match--;
+                digits[i] = (digits[i] + 1) % 6;
+                if (digits[i] === t) match++;
+                if (digits[i] !== 0) break;
+                i++;
+              }
+              checked++; n++;
+              if (checked % 500000 === 0) milestones.push({ checked: checked, combo: digits.slice() });
+              if (match === 9) { finish(); return; }
+            }
+            onProgress(checked, digits, TOTAL);
+            setTimeout(chunk, 0);
+          }
+          function finish() {
+            onProgress(checked, digits, TOTAL);
+            var raw = [];
+            for (var c = 0; c < 9; c++) {
+              var cw = cwDist(start[c], t);
+              for (var k = 0; k < cw; k++) raw.push({ cell: c, dir: 1 });
+            }
+            resolve({
+              moves: movesWithProgress(start, t, raw),
+              explored: checked,
+              exploredLabel: "確かめた組み合わせ " + fmtNum(checked) + " 件",
+              milestones: milestones, solved: true
+            });
+          }
+          if (match === 9) { finish(); return; }
+          onProgress(0, digits, TOTAL);
+          setTimeout(chunk, 0);
+        });
+      }
+
+      /* ---------------- solver UI ---------------- */
+      var METHODS = [
+        { id: "brute", name: "全探索", sub: "総当たりで全部しらべる", desc: "面の組み合わせを 000… の順に端からすべて確かめる方法です。候補を1件ずつチェックするので時間はかかりますが、しらみつぶしに探すため必ず解にたどり着きます。見つけた組み合わせへは、タップと同じ右回りだけで合わせます。" },
+        { id: "astar", name: "最短手数", sub: "A*探索", desc: "「あと何手でそろうか」の見込みが小さい盤面から順に広げていく方法です。見込みが実際の残り手数と一致するので無駄な寄り道が少なく、たどり着いた解は必ず一番少ない手数になります。" },
+        { id: "greedy", name: "貪欲法", sub: "その場で一番そろう手を選ぶ", desc: "毎回、その場でそろったマス数が一番増える手を選び続ける方法です。考える量は少ないのですが、先のことを考えないので、遠回りになることがあります。各ステップに、なぜその手を選んだかを表示します。" },
+        { id: "random", name: "ランダム", sub: "運任せ（参考）", desc: "そろっていないキューブをでたらめに回し続ける方法です。999手まで試しますが、解ける確率はとても低く、ふつうは解けません。方針を持って探すことの大切さを比べるための参考です。" }
+      ];
+      var currentMethod = "astar";
+      var currentResult = null;
+      var resultsByMethod = {};
+
+      var methodsEl = document.getElementById("methods");
+      METHODS.forEach(function (m) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "method-btn";
+        b.setAttribute("aria-pressed", m.id === currentMethod ? "true" : "false");
+        b.innerHTML = m.name + "<small>" + m.sub + "</small>";
+        b.addEventListener("click", function () {
+          currentMethod = m.id;
+          methodsEl.querySelectorAll(".method-btn").forEach(function (x, xi) {
+            x.setAttribute("aria-pressed", METHODS[xi].id === currentMethod ? "true" : "false");
+          });
+          document.getElementById("methodDesc").textContent = m.desc;
+        });
+        methodsEl.appendChild(b);
+      });
+      document.getElementById("methodDesc").textContent = METHODS[1].desc;
+
+      var stepListEl = document.getElementById("stepList");
+      var solveStatusEl = document.getElementById("solveStatus");
+      function setSolveStatus(html) { solveStatusEl.innerHTML = html; }
+      function methodName(id) { for (var i = 0; i < METHODS.length; i++) if (METHODS[i].id === id) return METHODS[i].name; return id; }
+
+      function renderMini(combo, t) {
+        var mb = document.getElementById("miniBoard");
+        var html = "";
+        for (var i = 0; i < 9; i++) html += "<div>" + tileSVG(combo[i], Math.floor(i / 3), i % 3) + "</div>";
+        mb.innerHTML = html;
+        document.getElementById("miniWrap").hidden = false;
+      }
+
+      function renderResult(res) {
+        stepListEl.innerHTML = "";
+        (res.logItems || []).forEach(function (txt) {
+          var li = document.createElement("li");
+          li.className = "info";
+          li.textContent = txt;
+          stepListEl.appendChild(li);
+        });
+        res.moves.forEach(function (m, i) {
+          var li = document.createElement("li");
+          li.dataset.moveIndex = i;
+          li.textContent = moveText(target, m) + (m.reason ? " ― " + m.reason : "");
+          stepListEl.appendChild(li);
+        });
+      }
+
+      function renderCompare() {
+        var ids = Object.keys(resultsByMethod);
+        var box = document.getElementById("compareBody");
+        if (!ids.length) {
+          box.innerHTML = '<p class="empty-note">まだ記録がありません。方法を選んで解くと、ここに結果が残ります。</p>';
+          return;
+        }
+        var bestMoves = Infinity;
+        ids.forEach(function (id) { var r = resultsByMethod[id]; if (r.solved && r.moves < bestMoves) bestMoves = r.moves; });
+        var html = "<table><thead><tr><th>解き方</th><th>結果</th><th class='num'>手数</th><th class='num'>探した量</th><th class='num'>時間</th></tr></thead><tbody>";
+        METHODS.forEach(function (m) {
+          var r = resultsByMethod[m.id];
+          if (!r) return;
+          var best = r.solved && r.moves === bestMoves;
+          html += "<tr" + (best ? " class='best'" : "") + "><td>" + m.name + "</td><td>" +
+            (r.solved ? "解けた" : "解けなかった") + "</td><td class='num'>" +
+            (r.solved ? r.moves : "―") + "</td><td class='num'>" + r.exploredLabel + "</td><td class='num'>" +
+            (r.ms < 1000 ? Math.round(r.ms) + " ミリ秒" : (r.ms / 1000).toFixed(1) + " 秒") + "</td></tr>";
+        });
+        html += "</tbody></table>";
+        box.innerHTML = html;
+      }
+
+      /* ---------------- playback ---------------- */
+      var pb = { idx: 0, timer: null, playingNow: false, base: null };
+      function setPlayControls() {
+        var has = !!currentResult && currentResult.solved && currentResult.moves.length > 0;
+        document.getElementById("playBtn").disabled = !has;
+        document.getElementById("stepBtn").disabled = !has || pb.playingNow;
+        document.getElementById("rewindBtn").disabled = !has;
+        document.getElementById("playBtn").textContent = pb.playingNow ? "一時停止" : (has && pb.idx >= currentResult.moves.length && pb.idx > 0 ? "もう一度再生" : "再生");
+      }
+      function markSteps() {
+        stepListEl.querySelectorAll("li[data-move-index]").forEach(function (li) {
+          var i = parseInt(li.dataset.moveIndex, 10);
+          li.classList.toggle("done", i < pb.idx);
+          li.classList.toggle("current", i === pb.idx - 1 && pb.idx > 0);
+        });
+        var cur = stepListEl.querySelector("li.current");
+        if (cur) cur.scrollIntoView({ block: "nearest" });
+      }
+      function applyBoard(state) {
+        faces = state.slice();
+        renderBoard();
+      }
+      function resetPlayback() {
+        if (!currentResult) return;
+        pb.idx = 0;
+        applyBoard(pb.base);
+        markSteps();
+        setPlayControls();
+      }
+      function stopPlayback() {
+        if (pb.timer) { clearTimeout(pb.timer); pb.timer = null; }
+        pb.playingNow = false;
+      }
+      function playbackStep() {
+        if (!currentResult || pb.idx >= currentResult.moves.length) { stopPlayback(); setPlayControls(); return Promise.resolve(); }
+        var m = currentResult.moves[pb.idx];
+        pb.idx++;
+        markSteps();
+        return rotateCell(m.cell, m.dir).then(function () { updateStats(); });
+      }
+      function playLoop() {
+        if (!pb.playingNow) return;
+        if (pb.idx >= currentResult.moves.length) {
+          stopPlayback(); setPlayControls();
+          setSolveStatus("<span class='ok'>再生が終わりました。" + ANIMALS[target].name + "の絵がそろっています。</span>");
+          return;
+        }
+        playbackStep().then(function () {
+          if (!pb.playingNow) return;
+          pb.timer = setTimeout(playLoop, parseInt(document.getElementById("speedSel").value, 10));
+        });
+      }
+      document.getElementById("playBtn").addEventListener("click", function () {
+        if (!currentResult) return;
+        if (pb.playingNow) { stopPlayback(); setPlayControls(); return; }
+        if (pb.idx >= currentResult.moves.length) resetPlayback();
+        pb.playingNow = true;
+        playing = true;
+        setPlayControls();
+        playLoop();
+        var watcher = setInterval(function () {
+          if (!pb.playingNow) { playing = false; clearInterval(watcher); }
+        }, 200);
+      });
+      document.getElementById("stepBtn").addEventListener("click", function () {
+        if (!currentResult || pb.playingNow) return;
+        playing = true;
+        playbackStep().then(function () { playing = false; setPlayControls(); });
+      });
+      document.getElementById("rewindBtn").addEventListener("click", function () {
+        stopPlayback(); playing = false;
+        resetPlayback();
+      });
+
+      /* ---------------- run solver ---------------- */
+      var solving = false;
+      document.getElementById("solveBtn").addEventListener("click", function () {
+        if (solving || playing) return;
+        stopPlayback();
+        document.getElementById("cheer").classList.remove("show");
+        solvedFlag = false;
+        var start = faces.slice();
+        var t = target;
+        var method = currentMethod;
+        var t0 = performance.now();
+        stepListEl.innerHTML = "";
+        document.getElementById("miniWrap").hidden = true;
+        currentResult = null;
+        setPlayControls();
+
+        if (matchedOf(start, t) === 9) {
+          setSolveStatus("今の盤面はもうそろっています。シャッフルしてから解いてみてください。");
+          return;
+        }
+
+        if (method === "brute") {
+          solving = true;
+          document.getElementById("solveBtn").disabled = true;
+          var prog = document.getElementById("progress");
+          var bar = document.getElementById("progressBar");
+          prog.hidden = false; bar.style.width = "0%";
+          setSolveStatus("全探索で探しています…（候補を端から確かめています）");
+          solveBruteForce(start, t, function (checked, combo, total) {
+            bar.style.width = Math.min(100, (checked / total) * 100) + "%";
+            setSolveStatus("全探索で探しています… 確かめた候補 " + fmtNum(checked) + " / " + fmtNum(total) + " 件");
+            if (checked % 1200000 < 400000) renderMini(combo, t);
+          }).then(function (res) {
+            solving = false;
+            document.getElementById("solveBtn").disabled = false;
+            prog.hidden = true;
+            finishSolve(method, res, performance.now() - t0, start);
+          });
+          return;
+        }
+
+        var res = null;
+        if (method === "astar") res = solveAStar(start, t);
+        else if (method === "greedy") res = solveGreedy(start, t);
+        else if (method === "random") res = solveRandom(start, t);
+        if (res && method === "astar") res.solved = true;
+        finishSolve(method, res, performance.now() - t0, start);
+      });
+
+      function finishSolve(method, res, ms, start) {
+        if (!res) {
+          setSolveStatus("<span class='fail'>探索が上限に達して、解を見つけられませんでした。</span>");
+          return;
+        }
+        pb.base = start.slice();
+        pb.idx = 0;
+        var logItems = [];
+        if (method === "brute") {
+          res.milestones.forEach(function (ms2) {
+            logItems.push("候補 " + fmtNum(ms2.checked) + " 件目をチェック：組み合わせ " + ms2.combo.join("") + " はそろっていない");
+          });
+          logItems.push("候補 " + fmtNum(res.explored) + " 件目で、全部の面が「" + ANIMALS[target].name + "」になる組み合わせが見つかりました。");
+          logItems.push("見つけた組み合わせへ、今の盤面から右回りだけで合わせる手順が続きます。");
+        }
+        if (method === "random") {
+          res.milestones.forEach(function (txt) { logItems.push(txt); });
+          if (!res.solved) logItems.push("999手試しましたが、そろいませんでした（一番そろったときで " + res.best + "/9 マス）。盤面は変わっていません。");
+        }
+        res.logItems = logItems;
+        currentResult = res;
+        renderResult(res);
+        resultsByMethod[method] = {
+          solved: res.solved, moves: res.moves.length,
+          exploredLabel: res.exploredLabel, ms: ms
+        };
+        renderCompare();
+        if (res.solved) {
+          setSolveStatus("<span class='ok'>" + methodName(method) + "で解けました。</span> 手数 " + res.moves.length +
+            " 手、" + res.exploredLabel + "、計算時間 " + (ms < 1000 ? Math.round(ms) + " ミリ秒" : (ms / 1000).toFixed(1) + " 秒") +
+            "。「再生」か「1手進める」で、盤面に再現できます。");
+        } else {
+          setSolveStatus("<span class='fail'>" + methodName(method) + "では解けませんでした。</span> " + res.exploredLabel + "。別の方法で解いてみてください。");
+        }
+        setPlayControls();
+      }
+
+      /* ---------------- init ---------------- */
+      newGame(true);
+    </script>
+  </body>
+</html>
